@@ -99,55 +99,67 @@
       .map((r) => ({ r, miss: r.ing.filter((i) => !has(pantry, i[0])) }))
       .filter((x) => x.miss.length < x.r.ing.length)
       .sort((a, b) => (b.r.ing.length - b.miss.length) / b.r.ing.length - (a.r.ing.length - a.miss.length) / a.r.ing.length);
+    const dishes = res.map(({ r, miss }) => {
+      const n = r.ing.length - miss.length;
+      const ticks = r.ing.map((i) => `<i class="tk${has(pantry, i[0]) ? ' on' : ''}"></i>`).join('');
+      return `<div class="dish tap${miss.length ? '' : ' done'}" role="button" tabindex="0" data-act="open" data-v="${esc(r.id)}">
+        <div>
+          <div class="dishT">${esc(r.name)}</div>
+          <div class="ticks" aria-hidden="true">${ticks}</div>
+          <div class="dishS ${miss.length ? 'bad' : 'ok'}">${miss.length ? 'Missing: ' + esc(miss.map((m) => m[0]).join(', ')) : 'You have everything'}</div>
+        </div>
+        <div class="dishN">${n}<small>/${r.ing.length}</small><span class="sr"> ingredients on hand</span></div>
+      </div>`;
+    }).join('');
+    const body = !pantry.length
+      ? '<p class="empty">Add a few ingredients and the dishes you can make will appear here, best match first.</p>'
+      : res.length
+        ? `<h2 class="sec">${res.length} ${res.length === 1 ? 'dish' : 'dishes'} within reach</h2>${dishes}`
+        : '<p class="empty">Nothing in your collection uses those yet. Try another ingredient, or add a new recipe.</p>';
     return `
-      <h1>What shall we<br>cook tonight?</h1>
-      <p class="mu">Tell me what is in your kitchen.</p>
+      <div class="hero">
+        <h1>What shall we cook tonight?</h1>
+        <p class="lede">Tell me what is in your kitchen.</p>
+      </div>
       <div class="row">
         <input id="pantryInp" placeholder="egg, tomato, rice…" maxlength="80" autocapitalize="none" autocomplete="off" autocorrect="off" enterkeyhint="done" aria-label="Ingredients you have">
         <button class="btn" data-act="addPantry">Add</button>
       </div>
-      <div class="chips">${pantry.map((p) => `<button class="chip" data-act="rmPantry" data-v="${esc(p)}" aria-label="Remove ${esc(p)}">${esc(p)} &nbsp;✕</button>`).join('')}</div>
-      ${pantry.length ? `<span class="label">${res.length} ${res.length === 1 ? 'dish' : 'dishes'} within reach</span>` : ''}
-      ${res.map(({ r, miss }) => {
-        const n = r.ing.length - miss.length;
-        return `<div class="card tap" role="button" tabindex="0" data-act="open" data-v="${esc(r.id)}">
-          <div class="cardT">${esc(r.name)}</div>
-          <div class="bar"><div class="fill" data-w="${(n / r.ing.length) * 100}"></div></div>
-          <div class="${miss.length ? 'mu' : 'ok'}">${miss.length ? `You have ${n} of ${r.ing.length}` : '✓ You have everything'}</div>
-          ${miss.length ? `<div class="bad mt4">Missing: ${esc(miss.map((m) => m[0]).join(', '))}</div>` : ''}
-        </div>`;
-      }).join('')}`;
+      <div class="chips">${pantry.map((p) => `<button class="chip" data-act="rmPantry" data-v="${esc(p)}" aria-label="Remove ${esc(p)}">${esc(p)}</button>`).join('')}</div>
+      ${body}`;
   }
 
   function listHtml() {
     const q = norm(state.q);
     const f = state.data.recipes.filter((r) => !q || norm(r.name).includes(q) || r.ing.some((i) => norm(i[0]).includes(q)));
-    if (!f.length) return '<p class="mu mt16">Nothing found.</p>';
-    return f.map((r) => `<div class="card tap" role="button" tabindex="0" data-act="open" data-v="${esc(r.id)}">
-      <div class="cardT">${esc(r.name)}</div>
-      <div class="mu">${r.ing.length} ingredients${r.link ? '&nbsp;&nbsp;·&nbsp;&nbsp;reel saved' : ''}</div>
+    if (!f.length) return '<p class="empty">Nothing found.</p>';
+    return f.map((r) => `<div class="dish tap" role="button" tabindex="0" data-act="open" data-v="${esc(r.id)}">
+      <div>
+        <div class="dishT">${esc(r.name)}</div>
+        <div class="dishS mu">${r.ing.length} ingredients${r.link ? '&nbsp;&nbsp;<span class="tag">Reel saved</span>' : ''}</div>
+      </div>
     </div>`).join('');
   }
   const bookView = () => `
     <h1>The Collection</h1>
-    <input id="q" placeholder="Search dish or ingredient" maxlength="40" value="${esc(state.q)}" autocomplete="off" aria-label="Search recipes">
+    <input class="search" id="q" placeholder="Search dish or ingredient" maxlength="40" value="${esc(state.q)}" autocomplete="off" aria-label="Search recipes">
     <div id="list">${listHtml()}</div>
     <div id="appbox"></div>`;
 
   function detailView(r) {
     const url = safeUrl(r.link);
     const pantry = state.data.pantry;
+    const steps = r.steps.split('\n').filter((x) => x.trim());
     return `
-      <button class="btn ghost" data-act="back">← Back</button>
-      <h1 class="mt16">${esc(r.name)}</h1>
-      ${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">▶&nbsp;&nbsp;Open saved reel</a>` : ''}
-      <div class="card"><span class="label">Ingredients</span>
-        ${r.ing.map((i) => { const h = has(pantry, i[0]); return `<div class="ing ${h ? 'ok' : ''}">${h ? '✓ ' : '• '}${esc(i[0])}${i[1] ? `<span class="mu">&nbsp;&nbsp;—&nbsp;&nbsp;${esc(i[1])}</span>` : ''}</div>`; }).join('')}
+      <button class="back" data-act="back">Back</button>
+      <h1>${esc(r.name)}</h1>
+      ${url ? `<a class="btn solo" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open saved reel</a>` : ''}
+      <h2 class="sec">Ingredients</h2>
+      <div class="menu mk">
+        ${r.ing.map((i) => `<div class="ing${has(pantry, i[0]) ? ' have' : ''}"><span class="in">${esc(i[0])}</span><span class="lead"></span>${i[1] ? `<span class="am">${esc(i[1])}</span>` : ''}</div>`).join('')}
       </div>
-      <div class="card"><span class="label">Method</span>
-        ${r.steps.split('\n').filter((x) => x.trim()).map((x, k) => `<div class="step"><span class="gold">${k + 1}.&nbsp;&nbsp;</span>${esc(x)}</div>`).join('')}
-      </div>
-      ${r.notes ? `<div class="card"><span class="label">Notes</span><div class="notes">${esc(r.notes)}</div></div>` : ''}
+      ${steps.length ? `<h2 class="sec">Method</h2><ol class="steps">${steps.map((x, k) => `<li class="step"><span class="n">${k + 1}</span><p>${esc(x)}</p></li>`).join('')}</ol>` : ''}
+      ${r.notes ? `<h2 class="sec">Notes</h2><div class="notes">${esc(r.notes)}</div>` : ''}
       <div class="row even">
         <button class="btn ghost" data-act="edit" data-v="${esc(r.id)}">Edit</button>
         <button class="btn danger" data-act="delete" data-v="${esc(r.id)}">Delete</button>
@@ -163,18 +175,20 @@
         : `<input id="f-${k}" data-k="${k}" maxlength="200" placeholder="${esc(ph)}" value="${esc(d[k])}" ${attrs}>`);
     return `
       <h1>${state.editId ? 'Edit recipe' : 'New recipe'}</h1>
-      <p class="mu">Saw a reel? Save its link to find it again.</p>
+      <p class="lede">Saw a reel? Save its link to find it again.</p>
       ${fld('Dish name', 'name', 'Paneer butter masala', false)}
       ${fld('Ingredients (name - amount, one per line)', 'ing', 'onion - 2 medium\nsalt - 1 tsp', true)}
       ${fld('Method (one step per line)', 'steps', 'Heat oil\nAdd onion…', true)}
       ${fld('Reel / social link', 'link', 'https://instagram.com/reel/…', false, 'inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false"')}
       ${fld('Notes', 'notes', 'Tips, spice level…', true)}
       <div id="err" class="err" role="alert"></div>
-      <button class="btn" data-act="save">Save recipe</button>`;
+      <div class="row even"><button class="btn" data-act="save">Save recipe</button></div>`;
   }
 
   /* ---------- render ---------- */
+  let renders = 0;
   function render() {
+    if (renders++ > 0) $('#app').classList.remove('boot');
     let r = state.open && state.data.recipes.find((x) => x.id === state.open);
     if (state.open && !r) { clearOpen(); r = null; }
     if (state.tab === 'add' && !state.draft) state.draft = draftFrom(state.editId ? state.data.recipes.find((x) => x.id === state.editId) : null);
@@ -231,16 +245,14 @@
     const b = $('#appbox'); if (!b) return;
     let install = '';
     if (!standalone()) {
-      if (deferredPrompt) install = `<p class="mu small">Add Kitchen Notebook to your home screen and use it like an app, even offline.</p><button class="btn" data-act="install">Install app</button>`;
+      if (deferredPrompt) install = `<p class="mu small">Add Kitchen Notebook to your home screen and use it like an app, even offline.</p><button class="btn ghost" data-act="install">Install app</button>`;
       else if (isIOS()) install = `<p class="mu small">To install on iPhone or iPad: tap the Share button in Safari, then choose <b>Add to Home Screen</b>.</p>`;
       else install = `<p class="mu small">To install: open your browser menu and choose <b>Install app</b> or <b>Add to Home screen</b>.</p>`;
     }
-    b.innerHTML = `<div class="card">
-      ${install ? `<span class="label">Install</span>${install}<div class="sep"></div>` : ''}
-      <span class="label">Backup</span>
+    b.innerHTML = `${install ? `<h2 class="sec">Install</h2>${install}` : ''}
+      <h2 class="sec">Backup</h2>
       <p class="mu small">Your recipes are stored only on this device. Export a copy now and then, or to move to a new phone.</p>
-      <div class="row even"><button class="btn ghost" data-act="export">Export</button><button class="btn ghost" data-act="import">Import</button></div>
-    </div>`;
+      <div class="row even" style="margin-top:20px"><button class="btn ghost" data-act="export">Export</button><button class="btn ghost" data-act="import">Import</button></div>`;
   }
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; updateAppBox(); });
   window.addEventListener('appinstalled', () => { deferredPrompt = null; updateAppBox(); toast('Installed'); });
@@ -307,6 +319,7 @@
 
   /* ---------- boot ---------- */
   history.replaceState({}, '');
+  $('#app').classList.add('boot');
   render();
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

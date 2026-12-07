@@ -1,10 +1,11 @@
 // Kitchen Notebook service worker: makes the app work offline.
 // Strategy: serve from cache instantly, refresh the cache in the background.
-const CACHE = 'kitchen-notebook-v1';
+const CACHE = 'kitchen-notebook-v2';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
   'icons/apple-touch-icon.png', 'icons/favicon-32.png',
+  'fonts/bodoni-moda-latin-opsz-normal.woff2', 'fonts/bodoni-moda-latin-opsz-italic.woff2', 'fonts/hanken-grotesk-latin-wght-normal.woff2',
 ];
 
 self.addEventListener('install', (e) => {
