@@ -350,7 +350,7 @@
     const range = RANGES.some((x) => x.id === o.range) ? o.range : '7d';
     let slots = Array.isArray(o.slots) ? slotIds.filter((id) => o.slots.includes(id)) : [];
     if (!slots.length) slots = ['d'];
-    const opts = { range, slots, pantry: o.pantry !== false };
+    const opts = { range, slots, pantry: o.pantry !== false, other: o.other === true };
     let result = null;
     const r = p && p.result;
     if (r && RANGES.some((x) => x.id === r.range) && Array.isArray(r.days) && Array.isArray(r.slots) && typeof r.start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.start)) {
@@ -541,20 +541,44 @@
       .sort((x, y) => y.k - x.k)
       .map((x) => x.r);
   }
+  /* Which dishes make sense as a main meal for each slot.
+     Sides (chutney, poriyal, omelette, rasam, kurma, snacks, sweets, drinks...) are never planned as a meal. */
+  const NOT_MAIN_CATS = ['chutney', 'snack', 'sweet', 'drinks', 'salad', 'baking', 'airfryer', 'oven', 'noodles'];
+  const SIDE_RE = /podimas|kalakki|bhurji|omelet|poriyal|\bfry\b|roast|varuval|chukka|thokku|pachadi|raita|kosumalli|kootu|molagootal|mulagootal|masiyal|rasam|soup|chutney|thogayal|thuvaiyal|pickle|oorugai|kurma|salna|sagu|potato masala|tiffin sambar|paruppu \(plain|kola urundai|sundal|payasam|kanji|\bpodi\b/;
+  const GRAVY_RE = /kuzhambu|kulambu|curry|sambar|masala/;
+  const SOUTH_RE = /idli|dosa|dosai|sambar|rasam|upma|pongal|kuzhambu|kulambu|appam|parotta|puttu|idiyappam|uthappam|adai|sevai|curd rice|lemon rice|tamarind rice|coconut rice|chettinad|kootu|poriyal|avial|kozhukattai|koozh|kali\b/;
+  const isSouth = (r) => /^tn\d/.test(r.id) || SOUTH_RE.test(norm(r.name));
+  function fitsSlot(r, slot) {
+    const n = norm(r.name), c = r.cats;
+    if (c.some((x) => NOT_MAIN_CATS.includes(x)) || SIDE_RE.test(n)) return false;
+    if (slot === 'b') return c.includes('tiffin') || c.includes('breakfast');
+    if (slot === 'l') return !c.includes('breakfast') && !c.includes('tiffin') && (c.includes('rice') || ((c.includes('curry') || c.includes('nonveg')) && GRAVY_RE.test(n)));
+    return c.includes('tiffin') || c.includes('rice');
+  }
+  // Dishes suggested for a slot: South Indian mains first; falls back to wider choices if there are too few.
+  function poolFor(slot, other) {
+    const all = state.data.recipes;
+    let pool = all.filter((r) => fitsSlot(r, slot) && (other || isSouth(r)));
+    if (!pool.length) pool = all.filter((r) => fitsSlot(r, slot));
+    if (!pool.length) pool = all.filter((r) => !r.cats.some((x) => NOT_MAIN_CATS.includes(x)) && !SIDE_RE.test(norm(r.name)));
+    return pool.length ? pool : all;
+  }
   function buildPlan(opts) {
-    const { recipes, pantry } = state.data;
+    const { pantry } = state.data;
     const n = rangeDays(rangeOf(opts.range)), per = opts.slots.length;
-    const days = []; let queue = [], prev = null;
+    const queues = opts.slots.map(() => []), prevs = opts.slots.map(() => null);
+    const pools = opts.slots.map((sid) => poolFor(sid, opts.other));
+    const days = [];
     for (let d = 0; d < n; d++) {
       const day = [];
       for (let s = 0; s < per; s++) {
-        const strict = (r) => !day.includes(r.id) && r.id !== prev;
-        let k = queue.findIndex(strict);
-        if (k < 0) { queue = queue.concat(pickOrder(recipes, pantry, opts.pantry)); k = queue.findIndex(strict); }
-        if (k < 0) k = queue.findIndex((r) => !day.includes(r.id));
+        const strict = (r) => !day.includes(r.id) && r.id !== prevs[s];
+        let q = queues[s], k = q.findIndex(strict);
+        if (k < 0) { q = queues[s] = q.concat(pickOrder(pools[s], pantry, opts.pantry)); k = q.findIndex(strict); }
+        if (k < 0) k = q.findIndex((r) => !day.includes(r.id));
         if (k < 0) k = 0;
-        const [pick] = queue.splice(k, 1);
-        day.push(pick.id); prev = pick.id;
+        const [pick] = q.splice(k, 1);
+        day.push(pick.id); prevs[s] = pick.id;
       }
       days.push(day);
     }
@@ -582,13 +606,13 @@
     const opt = (act, v, label, on) => `<button class="opt${on ? ' on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${on}">${esc(label)}</button>`;
     const setup = `
       <h1>Meal plan</h1>
-      <p class="lede">Choose how long to plan for and which meals. Dishes are picked from your collection.</p>
+      <p class="lede">Choose how long to plan for and which meals. Main dishes are picked from your collection, South Indian first. You can swap or change any meal afterwards.</p>
       <h2 class="sec">How long?</h2>
       <div class="opts">${RANGES.map((x) => opt('planRange', x.id, x.label, o.range === x.id)).join('')}</div>
       <h2 class="sec">Meals each day</h2>
       <div class="opts">${SLOTS.map((x) => opt('planSlot', x.id, x.label, o.slots.includes(x.id))).join('')}</div>
       <h2 class="sec">Preference</h2>
-      <div class="opts">${opt('planPantry', '', 'Favour what I have', o.pantry)}</div>
+      <div class="opts">${opt('planPantry', '', 'Favour what I have', o.pantry)}${opt('planOther', '', 'Include other cuisines', o.other)}</div>
       <p class="mu small mt16">${pantry.length ? 'Dishes that use more of your ingredients are picked more often.' : 'Add ingredients on the Tonight tab to use this.'}</p>
       ${recipes.length
         ? `${recipes.length < 7 ? '<p class="mu small">Some dishes will repeat. Add more recipes for more variety.</p>' : ''}<div class="row even"><button class="btn" data-act="planMake">${res ? 'Create new plan' : 'Create plan'}</button></div>`
@@ -597,6 +621,14 @@
 
     const per = res.slots.length;
     const slotName = (id) => (SLOTS.find((s) => s.id === id) || {}).label || '';
+    const optsFor = (slot) => {
+      const sug = poolFor(slot, o.other), ids = new Set(sug.map((x) => x.id));
+      const op = (r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`;
+      const rest = recipes.filter((r) => !ids.has(r.id)).sort((a, b) => a.name.localeCompare(b.name));
+      return `<option value="">Change…</option><option value="__skip">Skip this meal</option>
+        <optgroup label="Suggested">${sug.slice().sort((a, b) => a.name.localeCompare(b.name)).map(op).join('')}</optgroup>
+        ${rest.length ? `<optgroup label="All other recipes">${rest.map(op).join('')}</optgroup>` : ''}`;
+    };
     const days = res.days.map((d, i) => `
       <div class="pday">
         <div class="pdate">${esc(dayLabel(res, i))}</div>
@@ -608,8 +640,11 @@
             ${per > 1 ? `<span class="pname">${esc(slotName(res.slots[k]))}</span>` : ''}
             <div>${r
               ? `<div class="ptitle tap" role="button" tabindex="0" data-act="open" data-v="${esc(r.id)}">${esc(r.name)}</div>${sub}`
-              : '<div class="ptitle mu">Recipe removed</div>'}</div>
-            <button class="swap" data-act="planSwap" data-v="${i}:${k}" aria-label="Swap ${esc(dayLabel(res, i))} ${esc(slotName(res.slots[k]))}">Swap</button>
+              : `<div class="ptitle mu">${id ? 'Recipe removed' : 'Nothing planned'}</div>`}</div>
+            <div class="pact">
+              <button class="swap" data-act="planSwap" data-v="${i}:${k}" aria-label="Swap ${esc(dayLabel(res, i))} ${esc(slotName(res.slots[k]))}">Swap</button>
+              <select class="swap" data-act="planPick" data-v="${i}:${k}" aria-label="Choose ${esc(dayLabel(res, i))} ${esc(slotName(res.slots[k]))}">${optsFor(res.slots[k])}</select>
+            </div>
           </div>`;
         }).join('')}
       </div>`).join('');
@@ -705,15 +740,24 @@
   }
   function swapSlot(v) {
     const [d, k] = String(v).split(':').map(Number);
-    const { recipes, pantry, plan } = state.data, res = plan.result;
+    const { pantry, plan } = state.data, res = plan.result;
     if (!res || !res.days[d] || res.days[d][k] === undefined) return;
-    const day = res.days[d], cur = day[k];
-    let pool = recipes.filter((r) => r.id !== cur && !day.includes(r.id));
-    if (!pool.length) pool = recipes.filter((r) => r.id !== cur);
-    if (!pool.length) return toast('Add another recipe to swap');
-    const next = pickOrder(pool, pantry, plan.opts.pantry)[0];
-    const days = res.days.map((x, i) => (i === d ? x.map((id, j) => (j === k ? next.id : id)) : x));
+    const day = res.days[d], cur = day[k], all = poolFor(res.slots[k], plan.opts.other);
+    let pool = all.filter((r) => r.id !== cur && !day.includes(r.id));
+    if (!pool.length) pool = all.filter((r) => r.id !== cur);
+    if (!pool.length) return toast('No other dish to swap in');
+    setSlot(d, k, pickOrder(pool, pantry, plan.opts.pantry)[0].id);
+  }
+  function setSlot(d, k, id) {
+    const res = state.data.plan.result;
+    if (!res || !res.days[d] || res.days[d][k] === undefined) return;
+    const days = res.days.map((x, i) => (i === d ? x.map((cur, j) => (j === k ? id : cur)) : x));
     setPlan({ result: { ...res, days } }); render();
+  }
+  function pickSlot(v, val) {
+    const [d, k] = String(v).split(':').map(Number);
+    if (val === '__skip') return setSlot(d, k, '');
+    if (val && state.data.recipes.some((r) => r.id === val)) setSlot(d, k, val); else render();
   }
   function clearPlan() {
     if (!confirm('Clear this meal plan?')) return;
@@ -1015,10 +1059,11 @@
       case 'planRange': setOpts({ range: v }); break;
       case 'planSlot': toggleSlot(v); break;
       case 'planPantry': setOpts({ pantry: !state.data.plan.opts.pantry }); break;
+      case 'planOther': setOpts({ other: !state.data.plan.opts.other }); break;
       case 'planMake': makePlan(state.data.plan.opts); break;
       case 'planAgain': {
         const { plan } = state.data;
-        if (plan.result) makePlan({ range: plan.result.range, slots: plan.result.slots, pantry: plan.opts.pantry });
+        if (plan.result) makePlan({ range: plan.result.range, slots: plan.result.slots, pantry: plan.opts.pantry, other: plan.opts.other });
         break;
       }
       case 'planSwap': swapSlot(v); break;
@@ -1034,6 +1079,10 @@
     if (t.id === 'aEmail') auth.email = t.value;
     else if (t.id === 'q') { state.q = t.value; $('#list').innerHTML = listHtml(); }
     else if (t.dataset && t.dataset.k && state.draft) state.draft[t.dataset.k] = t.value;
+  });
+  document.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset && t.dataset.act === 'planPick') pickSlot(t.dataset.v, t.value);
   });
   document.addEventListener('submit', (e) => { if (e.target.id === 'authForm') { e.preventDefault(); submitAuth(); } });
   $('#importFile').addEventListener('change', (e) => {

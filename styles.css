@@ -209,6 +209,8 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible { outline: 
   color: var(--text); font: inherit; font-size: 13px; cursor: pointer; transition: border-color .15s;
 }
 .swap:hover { border-color: var(--text); }
+.pact { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+select.swap { max-width: 132px; background: transparent; }
 @media (max-width: 420px) { .navT { font-size: 14px; } .pslot { grid-template-columns: 76px minmax(0, 1fr) auto; } }
 
 /* ---------- kitchen touches ---------- */
@@ -277,13 +279,3 @@ h1 + .ctags { margin: -4px 0 0; }
 .linkb.quiet { color: var(--muted); }
 .note { color: var(--ok); margin-top: 18px; font-size: 15px; }
 .note:empty { margin: 0; }
-@media (min-width: 900px) { #nav { grid-row: 2 / 4; padding-bottom: 32px; } .navProfile { margin-top: auto; } }
-#printArea { display: none; }
-@media print {
-  @page { margin: 18mm; }
-  html, body { height: auto !important; overflow: visible !important; background: #fff !important; color: #000; }
-  body > * { display: none !important; }
-  body > #printArea { display: block !important; }
-  #printArea h2 { margin-top: 28px; break-after: avoid; }
-  #printArea h3 { break-after: avoid; }
-}
