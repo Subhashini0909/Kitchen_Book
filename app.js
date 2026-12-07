@@ -255,7 +255,7 @@ window.addEventListener('error', (e) => {
   const TN_RECIPES = TN_RAW.map((r, i) => ({
     id: 'tn' + String(i + 1).padStart(3, '0'),
     name: r[0],
-    cats: r[1].split(',').concat(SIDE_RE.test(r[0].toLowerCase()) && !r[1].split(',').some((c) => SIDE_OWN.includes(c)) ? ['side'] : []),
+    cats: (SIDE_RE.test(r[0].toLowerCase()) && !r[1].split(',').some((c) => SIDE_OWN.includes(c)) ? r[1].split(',').filter((c) => c !== 'curry').concat('side') : r[1].split(',')),
     ing: r[2].split(';').map((x) => { const p = x.split('|'); return [p[0].trim(), (p[1] || '').trim()]; }),
     steps: r[3].split('~').join('\n'),
     link: '',
@@ -270,7 +270,7 @@ window.addEventListener('error', (e) => {
       const sideIds = new Set(TN_RECIPES.filter((r) => r.cats.includes('side')).map((r) => r.id)); sideIds.add('s2');
       const tnIds = new Set(TN_RECIPES.map((r) => r.id));
       d.recipes.forEach((r) => {
-        if (sideIds.has(r.id) && !r.cats.includes('side')) r.cats = r.cats.concat('side');
+        if (sideIds.has(r.id) && !r.cats.includes('side')) r.cats = r.cats.filter((c) => c !== 'curry').concat('side');
         else if (tnIds.has(r.id) && !sideIds.has(r.id) && r.cats.includes('side')) r.cats = r.cats.filter((c) => c !== 'side');
       });
       offered.add('migr:side2');
@@ -355,9 +355,10 @@ window.addEventListener('error', (e) => {
       : [];
     const name = str(r.name, 80).trim();
     if (!name || !ing.length) return null;
-    const cats = Array.isArray(r.cats)
+    let cats = Array.isArray(r.cats)
       ? CATS.map((c) => c.id).filter((id) => r.cats.includes(id))
       : guessCats(name);
+    if (cats.includes('side')) cats = cats.filter((c) => c !== 'curry'); // a side dish is not a gravy
     return {
       id: str(r.id, 40) || 'r' + Math.random().toString(36).slice(2, 9),
       name, cats, ing, steps: str(r.steps, 4000), link: safeUrl(str(r.link, 200)), notes: str(r.notes, 4000),
@@ -1167,6 +1168,12 @@ window.addEventListener('error', (e) => {
       case 'toggleCat': {
         const d = state.draft; if (!d || !CATS.some((c) => c.id === v)) break;
         d.cats = d.cats.includes(v) ? d.cats.filter((x) => x !== v) : d.cats.concat(v);
+        const other = v === 'side' ? 'curry' : v === 'curry' ? 'side' : '';
+        if (other && d.cats.includes(v) && d.cats.includes(other)) { // side dish and curry & gravy exclude each other
+          d.cats = d.cats.filter((x) => x !== other);
+          const ob = view.querySelector(`[data-act="toggleCat"][data-v="${other}"]`);
+          if (ob) { ob.classList.remove('on'); ob.setAttribute('aria-pressed', 'false'); }
+        }
         el.classList.toggle('on', d.cats.includes(v)); el.setAttribute('aria-pressed', String(d.cats.includes(v)));
         break;
       }
