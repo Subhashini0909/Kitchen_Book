@@ -9,6 +9,18 @@
     { id: 's4', name: 'Dal Tadka', ing: [['toor dal', '1 cup'], ['turmeric', '½ tsp'], ['salt', '1 tsp'], ['onion', '1, chopped'], ['tomato', '1, chopped'], ['garlic', '4 cloves'], ['cumin seeds', '1 tsp'], ['ghee', '1 tbsp']], steps: 'Pressure cook dal with turmeric, salt, 3 cups water for 4 whistles.\nHeat ghee; add cumin and garlic.\nAdd onion and tomato; cook until soft.\nMix into dal; simmer 5 minutes.', link: '', notes: '' },
   ];
 
+  /* ---------- meal plan options ---------- */
+  const RANGES = [
+    { id: '3d', label: '3 days', n: 3 },
+    { id: '7d', label: '1 week', n: 7 },
+    { id: 'wk', label: 'Weekdays', names: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'] },
+    { id: 'we', label: 'Weekend', names: ['Saturday', 'Sunday'] },
+    { id: '30d', label: '30 days', n: 30 },
+  ];
+  const SLOTS = [{ id: 'b', label: 'Breakfast' }, { id: 'l', label: 'Lunch' }, { id: 'd', label: 'Dinner' }];
+  const rangeOf = (id) => RANGES.find((x) => x.id === id) || RANGES[1];
+  const rangeDays = (r) => (r.names ? r.names.length : r.n);
+
   /* ---------- helpers ---------- */
   const $ = (s, r = document) => r.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -37,13 +49,30 @@
       name, ing, steps: str(r.steps, 4000), link: safeUrl(str(r.link, 200)), notes: str(r.notes, 4000),
     };
   }
+  function cleanPlan(p) {
+    const o = (p && p.opts) || {};
+    const slotIds = SLOTS.map((s) => s.id);
+    const range = RANGES.some((x) => x.id === o.range) ? o.range : '7d';
+    let slots = Array.isArray(o.slots) ? slotIds.filter((id) => o.slots.includes(id)) : [];
+    if (!slots.length) slots = ['d'];
+    const opts = { range, slots, pantry: o.pantry !== false };
+    let result = null;
+    const r = p && p.result;
+    if (r && RANGES.some((x) => x.id === r.range) && Array.isArray(r.days) && Array.isArray(r.slots) && typeof r.start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.start)) {
+      const rs = slotIds.filter((id) => r.slots.includes(id));
+      const n = rangeDays(rangeOf(r.range));
+      const days = r.days.slice(0, n).map((d) => (Array.isArray(d) ? rs.map((_, k) => str(d[k], 40)) : null));
+      if (rs.length && days.length === n && days.every(Boolean)) result = { range: r.range, slots: rs, start: r.start, days };
+    }
+    return { opts, result };
+  }
   function cleanData(p) {
     const seen = new Set();
     const recipes = (Array.isArray(p.recipes) ? p.recipes : []).map(cleanRecipe).filter((r) => {
       if (!r || seen.has(r.id)) return false; seen.add(r.id); return true;
     });
     const pantry = Array.isArray(p.pantry) ? [...new Set(p.pantry.filter((x) => typeof x === 'string').map((x) => norm(x.slice(0, 40))).filter(Boolean))] : [];
-    return { recipes, pantry };
+    return { recipes, pantry, plan: cleanPlan(p.plan) };
   }
 
   /* ---------- storage ---------- */
@@ -52,7 +81,7 @@
       const raw = localStorage.getItem(KEY);
       if (raw) { const p = JSON.parse(raw); if (p && Array.isArray(p.recipes)) return cleanData(p); }
     } catch (e) { /* fall through to seed */ }
-    return { recipes: SEED.map((r) => ({ ...r })), pantry: [] };
+    return { recipes: SEED.map((r) => ({ ...r })), pantry: [], plan: cleanPlan(null) };
   }
   function commit(d) {
     state.data = d;
@@ -185,6 +214,105 @@
       <div class="row even"><button class="btn" data-act="save">Save recipe</button></div>`;
   }
 
+  /* ---------- meal plan ---------- */
+  const pantryScore = (r, pantry) => r.ing.filter((i) => has(pantry, i[0])).length / r.ing.length;
+  // Random order of recipes; when favouring the pantry, recipes you can mostly cook tend to come first.
+  function pickOrder(recipes, pantry, favour) {
+    return recipes
+      .map((r) => ({ r, k: Math.random() ** (1 / (favour ? 0.15 + pantryScore(r, pantry) : 1)) }))
+      .sort((x, y) => y.k - x.k)
+      .map((x) => x.r);
+  }
+  function buildPlan(opts) {
+    const { recipes, pantry } = state.data;
+    const n = rangeDays(rangeOf(opts.range)), per = opts.slots.length;
+    const days = []; let queue = [], prev = null;
+    for (let d = 0; d < n; d++) {
+      const day = [];
+      for (let s = 0; s < per; s++) {
+        const strict = (r) => !day.includes(r.id) && r.id !== prev;
+        let k = queue.findIndex(strict);
+        if (k < 0) { queue = queue.concat(pickOrder(recipes, pantry, opts.pantry)); k = queue.findIndex(strict); }
+        if (k < 0) k = queue.findIndex((r) => !day.includes(r.id));
+        if (k < 0) k = 0;
+        const [pick] = queue.splice(k, 1);
+        day.push(pick.id); prev = pick.id;
+      }
+      days.push(day);
+    }
+    const t = new Date(), p2 = (x) => String(x).padStart(2, '0');
+    return { range: opts.range, slots: opts.slots.slice(), start: `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`, days };
+  }
+  function dayLabel(res, i) {
+    const r = rangeOf(res.range);
+    if (r.names) return r.names[i];
+    const [y, m, d] = res.start.split('-').map(Number);
+    return new Date(y, m - 1, d + i).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  function shopList(res) {
+    const { recipes, pantry } = state.data, map = new Map();
+    res.days.flat().forEach((id) => {
+      const r = recipes.find((x) => x.id === id); if (!r) return;
+      r.ing.forEach((i) => { if (!has(pantry, i[0])) { const k = norm(i[0]); map.set(k, (map.get(k) || 0) + 1); } });
+    });
+    return [...map].sort((x, y) => x[0].localeCompare(y[0]));
+  }
+
+  function planView() {
+    const { recipes, pantry, plan } = state.data;
+    const o = plan.opts, res = plan.result;
+    const opt = (act, v, label, on) => `<button class="opt${on ? ' on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${on}">${esc(label)}</button>`;
+    const setup = `
+      <h1>Meal plan</h1>
+      <p class="lede">Choose how long to plan for and which meals. Dishes are picked from your collection.</p>
+      <h2 class="sec">How long?</h2>
+      <div class="opts">${RANGES.map((x) => opt('planRange', x.id, x.label, o.range === x.id)).join('')}</div>
+      <h2 class="sec">Meals each day</h2>
+      <div class="opts">${SLOTS.map((x) => opt('planSlot', x.id, x.label, o.slots.includes(x.id))).join('')}</div>
+      <h2 class="sec">Preference</h2>
+      <div class="opts">${opt('planPantry', '', 'Favour what I have', o.pantry)}</div>
+      <p class="mu small mt16">${pantry.length ? 'Dishes that use more of your ingredients are picked more often.' : 'Add ingredients on the Tonight tab to use this.'}</p>
+      ${recipes.length
+        ? `${recipes.length < 7 ? '<p class="mu small">Some dishes will repeat. Add more recipes for more variety.</p>' : ''}<div class="row even"><button class="btn" data-act="planMake">${res ? 'Create new plan' : 'Create plan'}</button></div>`
+        : '<p class="empty">Add a recipe first, then come back to plan your meals.</p>'}`;
+    if (!res) return `<div class="plan">${setup}</div>`;
+
+    const per = res.slots.length;
+    const slotName = (id) => (SLOTS.find((s) => s.id === id) || {}).label || '';
+    const days = res.days.map((d, i) => `
+      <div class="pday">
+        <div class="pdate">${esc(dayLabel(res, i))}</div>
+        ${d.map((id, k) => {
+          const r = recipes.find((x) => x.id === id);
+          const miss = r ? r.ing.filter((x) => !has(pantry, x[0])).length : 0;
+          const sub = r && pantry.length ? `<div class="dishS ${miss ? 'mu' : 'ok'}">${miss ? miss + ' to buy' : 'You have everything'}</div>` : '';
+          return `<div class="pslot${per > 1 ? '' : ' one'}">
+            ${per > 1 ? `<span class="pname">${esc(slotName(res.slots[k]))}</span>` : ''}
+            <div>${r
+              ? `<div class="ptitle tap" role="button" tabindex="0" data-act="open" data-v="${esc(r.id)}">${esc(r.name)}</div>${sub}`
+              : '<div class="ptitle mu">Recipe removed</div>'}</div>
+            <button class="swap" data-act="planSwap" data-v="${i}:${k}" aria-label="Swap ${esc(dayLabel(res, i))} ${esc(slotName(res.slots[k]))}">Swap</button>
+          </div>`;
+        }).join('')}
+      </div>`).join('');
+    const buy = shopList(res);
+    return `<div class="plan">${setup}
+      <div id="planOut">
+        <h2 class="sec">Your plan</h2>
+        <p class="mu small mt16">${esc(rangeOf(res.range).label)} &middot; ${esc(res.slots.map(slotName).join(', '))}</p>
+        ${days}
+        <h2 class="sec">To buy</h2>
+        ${buy.length
+          ? `<p class="mu small mt16">Ingredients you have not marked as in stock, with the number of meals that use them.</p><div class="menu">${buy.map(([name, c]) => `<div class="ing"><span class="in">${esc(name)}</span><span class="lead"></span><span class="am">${c} ${c === 1 ? 'meal' : 'meals'}</span></div>`).join('')}</div>`
+          : '<p class="empty">Nothing to buy. You have everything for this plan.</p>'}
+        <div class="row even">
+          <button class="btn ghost" data-act="planAgain">Reshuffle</button>
+          <button class="btn danger" data-act="planClear">Clear plan</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
   /* ---------- render ---------- */
   let renders = 0;
   function render() {
@@ -192,7 +320,7 @@
     let r = state.open && state.data.recipes.find((x) => x.id === state.open);
     if (state.open && !r) { clearOpen(); r = null; }
     if (state.tab === 'add' && !state.draft) state.draft = draftFrom(state.editId ? state.data.recipes.find((x) => x.id === state.editId) : null);
-    view.innerHTML = r ? detailView(r) : state.tab === 'find' ? findView() : state.tab === 'book' ? bookView() : formView();
+    view.innerHTML = r ? detailView(r) : state.tab === 'find' ? findView() : state.tab === 'plan' ? planView() : state.tab === 'book' ? bookView() : formView();
     view.querySelectorAll('.fill').forEach((el) => { el.style.width = el.dataset.w + '%'; });
     document.querySelectorAll('#nav .navI').forEach((b) => b.classList.toggle('on', b.dataset.v === state.tab && !r));
     if (!r && state.tab === 'book') updateAppBox();
@@ -234,6 +362,44 @@
     if (!confirm('Delete recipe?\n' + r.name)) return;
     commit({ ...state.data, recipes: state.data.recipes.filter((x) => x.id !== id) });
     clearOpen(); state.tab = 'book'; view.scrollTop = 0; render();
+  }
+
+  /* ---------- meal plan actions ---------- */
+  function setPlan(patch) {
+    const { plan } = state.data;
+    commit({ ...state.data, plan: { ...plan, ...patch } });
+  }
+  function setOpts(patch) {
+    const { plan } = state.data;
+    setPlan({ opts: { ...plan.opts, ...patch } }); render();
+  }
+  function toggleSlot(id) {
+    const cur = state.data.plan.opts.slots;
+    const next = cur.includes(id) ? cur.filter((x) => x !== id) : SLOTS.map((s) => s.id).filter((x) => x === id || cur.includes(x));
+    if (!next.length) return toast('Keep at least one meal');
+    setOpts({ slots: next });
+  }
+  function makePlan(opts) {
+    if (!state.data.recipes.length) return toast('Add a recipe first');
+    setPlan({ opts, result: buildPlan(opts) }); render();
+    const out = $('#planOut'); if (out) out.scrollIntoView({ block: 'start' });
+    toast('Plan ready');
+  }
+  function swapSlot(v) {
+    const [d, k] = String(v).split(':').map(Number);
+    const { recipes, pantry, plan } = state.data, res = plan.result;
+    if (!res || !res.days[d] || res.days[d][k] === undefined) return;
+    const day = res.days[d], cur = day[k];
+    let pool = recipes.filter((r) => r.id !== cur && !day.includes(r.id));
+    if (!pool.length) pool = recipes.filter((r) => r.id !== cur);
+    if (!pool.length) return toast('Add another recipe to swap');
+    const next = pickOrder(pool, pantry, plan.opts.pantry)[0];
+    const days = res.days.map((x, i) => (i === d ? x.map((id, j) => (j === k ? next.id : id)) : x));
+    setPlan({ result: { ...res, days } }); render();
+  }
+  function clearPlan() {
+    if (!confirm('Clear this meal plan?')) return;
+    setPlan({ result: null }); view.scrollTop = 0; render();
   }
 
   /* ---------- install + backup ---------- */
@@ -302,6 +468,17 @@
         break;
       case 'export': exportData(); break;
       case 'import': $('#importFile').click(); break;
+      case 'planRange': setOpts({ range: v }); break;
+      case 'planSlot': toggleSlot(v); break;
+      case 'planPantry': setOpts({ pantry: !state.data.plan.opts.pantry }); break;
+      case 'planMake': makePlan(state.data.plan.opts); break;
+      case 'planAgain': {
+        const { plan } = state.data;
+        if (plan.result) makePlan({ range: plan.result.range, slots: plan.result.slots, pantry: plan.opts.pantry });
+        break;
+      }
+      case 'planSwap': swapSlot(v); break;
+      case 'planClear': clearPlan(); break;
     }
   });
   document.addEventListener('keydown', (e) => {

@@ -191,3 +191,27 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible { outline: 
   .boot .hero h1 { animation: none; }
   * { transition: none !important; }
 }
+
+/* ---------- meal plan ---------- */
+.plan h2.sec { margin-top: 40px; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.opt {
+  background: transparent; border: 1px solid var(--leader); border-radius: 2px; padding: 9px 16px;
+  color: var(--ivory); font: inherit; font-size: 15px; cursor: pointer; transition: border-color .15s, background .15s, color .15s;
+}
+.opt:hover { border-color: var(--ivory); }
+.opt.on { background: var(--saffron); border-color: var(--saffron); color: var(--ink); font-weight: 600; }
+.pday { padding: 22px 0 14px; border-bottom: 1px solid var(--rim); }
+.pdate { font-family: var(--serif); font-style: italic; font-size: 22px; line-height: 1.2; color: var(--saffron); margin-bottom: 6px; }
+.pslot { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 8px 0; }
+.pslot.one { grid-template-columns: minmax(0, 1fr) auto; }
+.pname { color: var(--sage); font-size: 14px; }
+.ptitle { font-family: var(--serif); font-size: 22px; line-height: 1.2; transition: color .15s; }
+.ptitle.tap:hover { color: var(--saffron); }
+.pslot .dishS { margin-top: 4px; }
+.swap {
+  background: none; border: 1px solid var(--leader); border-radius: 2px; padding: 5px 12px;
+  color: var(--ivory); font: inherit; font-size: 13px; cursor: pointer; transition: border-color .15s;
+}
+.swap:hover { border-color: var(--ivory); }
+@media (max-width: 420px) { .navT { font-size: 14px; } .pslot { grid-template-columns: 76px minmax(0, 1fr) auto; } }
