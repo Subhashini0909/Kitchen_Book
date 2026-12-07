@@ -236,3 +236,25 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible { outline: 
 #toast { background: var(--text); color: #FFF8EC; }
 ::selection { background: var(--accent); color: #FFF8EC; }
 @media (min-width: 900px) { .brand::after { display: none; } .brand { padding-bottom: 0; } }
+
+/* ---------- collections (recipe categories) ---------- */
+h2.sec.first { margin-top: 36px; }
+.cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 20px; }
+@media (min-width: 520px) { .cats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.cat {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px; text-align: left;
+  background: #FFFDF8; border: 1px solid var(--line2); border-radius: 2px; padding: 12px 14px;
+  color: var(--text); font: inherit; cursor: pointer; transition: border-color .15s, background .15s, color .15s;
+}
+.cat b { font-family: var(--serif); font-weight: 400; font-size: 18px; line-height: 1.2; }
+.cat small { color: var(--muted); font-size: 14px; flex: none; }
+.cat:hover { border-color: var(--text); }
+.cat.on { background: var(--accent); border-color: var(--accent); color: #FFF8EC; }
+.cat.on small { color: #FFF8EC; }
+.ctags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ctag { border: 1px solid var(--line2); color: var(--muted); border-radius: 2px; padding: 2px 8px; font-size: 13px; }
+.dish .ctags { margin-top: 12px; }
+h1 + .ctags { margin: -4px 0 0; }
+#catTitle { margin-top: 36px; }
+
+.row.even.tight { margin-top: 20px; }

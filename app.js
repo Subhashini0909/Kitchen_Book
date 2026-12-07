@@ -3,11 +3,51 @@
 
   const KEY = 'kitchen.v1';
   const SEED = [
-    { id: 's1', name: 'Egg Fried Rice', ing: [['rice', '2 cups cooked'], ['egg', '2'], ['onion', '1 small, chopped'], ['soy sauce', '1 tbsp'], ['oil', '1 tbsp'], ['salt', '½ tsp']], steps: 'Heat oil in a pan.\nSauté onion for 2 minutes.\nPush aside, scramble the eggs.\nAdd rice, soy sauce and salt; toss 3 minutes.', link: '', notes: 'Day-old rice works best.' },
-    { id: 's2', name: 'Tomato Omelette', ing: [['egg', '3'], ['tomato', '1 medium, chopped'], ['onion', '½, chopped'], ['salt', 'a pinch'], ['oil', '1 tsp']], steps: 'Beat eggs with salt.\nFry onion and tomato 2 minutes.\nPour eggs over; cook on low until set.\nFold and serve.', link: '', notes: '' },
-    { id: 's3', name: 'Simple Tomato Pasta', ing: [['pasta', '200 g'], ['tomato', '3 large, chopped'], ['garlic', '3 cloves'], ['olive oil', '2 tbsp'], ['salt', '1 tsp'], ['chilli flakes', '½ tsp']], steps: 'Boil pasta in salted water 9–10 minutes.\nSauté garlic in oil 30 seconds.\nAdd tomato, salt, chilli; cook 8 minutes.\nToss pasta in the sauce.', link: '', notes: '' },
-    { id: 's4', name: 'Dal Tadka', ing: [['toor dal', '1 cup'], ['turmeric', '½ tsp'], ['salt', '1 tsp'], ['onion', '1, chopped'], ['tomato', '1, chopped'], ['garlic', '4 cloves'], ['cumin seeds', '1 tsp'], ['ghee', '1 tbsp']], steps: 'Pressure cook dal with turmeric, salt, 3 cups water for 4 whistles.\nHeat ghee; add cumin and garlic.\nAdd onion and tomato; cook until soft.\nMix into dal; simmer 5 minutes.', link: '', notes: '' },
+    { id: 's1', name: 'Egg Fried Rice', cats: ['rice', 'nonveg'], ing: [['rice', '2 cups cooked'], ['egg', '2'], ['onion', '1 small, chopped'], ['soy sauce', '1 tbsp'], ['oil', '1 tbsp'], ['salt', '½ tsp']], steps: 'Heat oil in a pan.\nSauté onion for 2 minutes.\nPush aside, scramble the eggs.\nAdd rice, soy sauce and salt; toss 3 minutes.', link: '', notes: 'Day-old rice works best.' },
+    { id: 's2', name: 'Tomato Omelette', cats: ['breakfast', 'nonveg'], ing: [['egg', '3'], ['tomato', '1 medium, chopped'], ['onion', '½, chopped'], ['salt', 'a pinch'], ['oil', '1 tsp']], steps: 'Beat eggs with salt.\nFry onion and tomato 2 minutes.\nPour eggs over; cook on low until set.\nFold and serve.', link: '', notes: '' },
+    { id: 's3', name: 'Simple Tomato Pasta', cats: ['noodles'], ing: [['pasta', '200 g'], ['tomato', '3 large, chopped'], ['garlic', '3 cloves'], ['olive oil', '2 tbsp'], ['salt', '1 tsp'], ['chilli flakes', '½ tsp']], steps: 'Boil pasta in salted water 9–10 minutes.\nSauté garlic in oil 30 seconds.\nAdd tomato, salt, chilli; cook 8 minutes.\nToss pasta in the sauce.', link: '', notes: '' },
+    { id: 's4', name: 'Dal Tadka', cats: ['dal'], ing: [['toor dal', '1 cup'], ['turmeric', '½ tsp'], ['salt', '1 tsp'], ['onion', '1, chopped'], ['tomato', '1, chopped'], ['garlic', '4 cloves'], ['cumin seeds', '1 tsp'], ['ghee', '1 tbsp']], steps: 'Pressure cook dal with turmeric, salt, 3 cups water for 4 whistles.\nHeat ghee; add cumin and garlic.\nAdd onion and tomato; cook until soft.\nMix into dal; simmer 5 minutes.', link: '', notes: '' },
   ];
+
+  /* ---------- recipe categories ---------- */
+  const CATS = [
+    { id: 'breakfast', label: 'Breakfast' },
+    { id: 'tiffin', label: 'Dosa, Idli & Tiffin' },
+    { id: 'rice', label: 'Rice' },
+    { id: 'curry', label: 'Curry & Gravy' },
+    { id: 'dal', label: 'Dal & Soup' },
+    { id: 'nonveg', label: 'Egg & Non-veg' },
+    { id: 'noodles', label: 'Pasta & Noodles' },
+    { id: 'salad', label: 'Salad' },
+    { id: 'diet', label: 'Diet food' },
+    { id: 'snack', label: 'Snack' },
+    { id: 'chutney', label: 'Chutney & Dips' },
+    { id: 'airfryer', label: 'Air Fryer' },
+    { id: 'oven', label: 'Oven' },
+    { id: 'baking', label: 'Baking' },
+    { id: 'sweet', label: 'Sweet' },
+    { id: 'drinks', label: 'Drinks & Juices' },
+  ];
+  const catLabel = (id) => (CATS.find((c) => c.id === id) || {}).label || '';
+  // Best-guess categories for recipes saved before categories existed (you can change them any time with Edit).
+  const GUESS = [
+    ['rice', /rice|biryani|pulao|pulav|pongal/],
+    ['tiffin', /dosa|idli|uttapam|upma|appam|puttu|paniyaram|idiyappam/],
+    ['curry', /curry|masala|kurma|korma|gravy|kulambu|kuzhambu|paneer/],
+    ['dal', /\bdal\b|sambar|rasam|soup/],
+    ['nonveg', /egg|omelette|chicken|fish|mutton|prawn|keema/],
+    ['noodles', /pasta|noodle|macaroni|spaghetti/],
+    ['salad', /salad/],
+    ['chutney', /chutney|thogayal|thuvaiyal|dip\b/],
+    ['snack', /vada|bajji|pakoda|pakora|cutlet|samosa|sundal|chaat|fries|popcorn|tikki/],
+    ['airfryer', /air ?fr/],
+    ['oven', /\boven\b|baked|roast|grill/],
+    ['baking', /cake|cookie|brownie|muffin|bread|bun\b|pizza|pie\b/],
+    ['sweet', /halwa|kheer|payasam|laddu|ladoo|sweet|pudding|gulab|jamun|burfi|barfi|kesari|ice ?cream/],
+    ['drinks', /juice|smoothie|shake|lassi|tea\b|coffee|milk/],
+    ['breakfast', /breakfast|omelette|toast|oats/],
+  ];
+  const guessCats = (name) => { const n = norm(name); return GUESS.filter((g) => g[1].test(n)).map((g) => g[0]).slice(0, 3); };
 
   /* ---------- meal plan options ---------- */
   const RANGES = [
@@ -44,9 +84,12 @@
       : [];
     const name = str(r.name, 80).trim();
     if (!name || !ing.length) return null;
+    const cats = Array.isArray(r.cats)
+      ? CATS.map((c) => c.id).filter((id) => r.cats.includes(id))
+      : guessCats(name);
     return {
       id: str(r.id, 40) || 'r' + Math.random().toString(36).slice(2, 9),
-      name, ing, steps: str(r.steps, 4000), link: safeUrl(str(r.link, 200)), notes: str(r.notes, 4000),
+      name, cats, ing, steps: str(r.steps, 4000), link: safeUrl(str(r.link, 200)), notes: str(r.notes, 4000),
     };
   }
   function cleanPlan(p) {
@@ -90,11 +133,12 @@
   }
 
   /* ---------- state ---------- */
-  const state = { data: load(), tab: 'find', open: null, editId: null, q: '', draft: null };
+  const state = { data: load(), tab: 'find', open: null, editId: null, q: '', cat: 'all', draft: null };
   const view = $('#view');
 
   const draftFrom = (r) => ({
     name: r ? r.name : '',
+    cats: r ? r.cats.slice() : [],
     ing: r ? r.ing.map((i) => i[0] + (i[1] ? ' - ' + i[1] : '')).join('\n') : '',
     steps: r ? r.steps : '', link: r ? r.link : '', notes: r ? r.notes : '',
   });
@@ -158,22 +202,39 @@
       ${body}`;
   }
 
+  const matchCat = (r, c) => c === 'all' || (c === 'none' ? !r.cats.length : r.cats.includes(c));
+  const ctags = (r) => (r.cats.length ? `<div class="ctags">${r.cats.map((c) => `<span class="ctag">${esc(catLabel(c))}</span>`).join('')}</div>` : '');
   function listHtml() {
     const q = norm(state.q);
-    const f = state.data.recipes.filter((r) => !q || norm(r.name).includes(q) || r.ing.some((i) => norm(i[0]).includes(q)));
+    const f = state.data.recipes.filter((r) => matchCat(r, state.cat) && (!q || norm(r.name).includes(q) || r.ing.some((i) => norm(i[0]).includes(q))));
     if (!f.length) return '<p class="empty">Nothing found.</p>';
     return f.map((r) => `<div class="dish tap" role="button" tabindex="0" data-act="open" data-v="${esc(r.id)}">
       <div>
         <div class="dishT">${esc(r.name)}</div>
         <div class="dishS mu">${r.ing.length} ingredients${r.link ? '&nbsp;&nbsp;<span class="tag">Reel saved</span>' : ''}</div>
+        ${ctags(r)}
       </div>
     </div>`).join('');
   }
-  const bookView = () => `
+  function bookView() {
+    const recipes = state.data.recipes, counts = {};
+    let none = 0;
+    recipes.forEach((r) => { if (!r.cats.length) none++; r.cats.forEach((c) => { counts[c] = (counts[c] || 0) + 1; }); });
+    if (state.cat !== 'all' && !(state.cat === 'none' ? none : counts[state.cat])) state.cat = 'all';
+    const tile = (id, label, n) => `<button class="cat${state.cat === id ? ' on' : ''}" data-act="cat" data-v="${id}" aria-pressed="${state.cat === id}"><b>${esc(label)}</b><small>${n}</small></button>`;
+    const tiles = [tile('all', 'All recipes', recipes.length)]
+      .concat(CATS.filter((c) => counts[c.id]).map((c) => tile(c.id, c.label, counts[c.id])))
+      .concat(none ? [tile('none', 'Uncategorised', none)] : []).join('');
+    const title = state.cat === 'all' ? '' : `<h2 class="sec" id="catTitle">${esc(state.cat === 'none' ? 'Uncategorised' : catLabel(state.cat))}</h2>`;
+    return `
     <h1>The Collection</h1>
+    <h2 class="sec first">Collections</h2>
+    <div class="cats">${tiles}</div>
     <input class="search" id="q" placeholder="Search dish or ingredient" maxlength="40" value="${esc(state.q)}" autocomplete="off" aria-label="Search recipes">
+    ${title}
     <div id="list">${listHtml()}</div>
     <div id="appbox"></div>`;
+  }
 
   function detailView(r) {
     const url = safeUrl(r.link);
@@ -182,6 +243,7 @@
     return `
       <button class="back" data-act="back">Back</button>
       <h1>${esc(r.name)}</h1>
+      ${ctags(r)}
       ${url ? `<a class="btn solo" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open saved reel</a>` : ''}
       <h2 class="sec">Ingredients</h2>
       <div class="menu mk">
@@ -206,6 +268,8 @@
       <h1>${state.editId ? 'Edit recipe' : 'New recipe'}</h1>
       <p class="lede">Saw a reel? Save its link to find it again.</p>
       ${fld('Dish name', 'name', 'Paneer butter masala', false)}
+      <span class="label" id="catLbl">Collections (pick one or more)</span>
+      <div class="opts" role="group" aria-labelledby="catLbl">${CATS.map((c) => `<button type="button" class="opt${d.cats.includes(c.id) ? ' on' : ''}" data-act="toggleCat" data-v="${c.id}" aria-pressed="${d.cats.includes(c.id)}">${esc(c.label)}</button>`).join('')}</div>
       ${fld('Ingredients (name - amount, one per line)', 'ing', 'onion - 2 medium\nsalt - 1 tsp', true)}
       ${fld('Method (one step per line)', 'steps', 'Heat oil\nAdd onion…', true)}
       ${fld('Reel / social link', 'link', 'https://instagram.com/reel/…', false, 'inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false"')}
@@ -346,7 +410,7 @@
     if (d.link.trim() && !safeUrl(d.link)) return fail('That link does not look valid.');
     const rec = {
       id: state.editId || 'r' + Date.now().toString(36),
-      name: d.name.trim().slice(0, 80), ing, steps: d.steps.trim(), link: safeUrl(d.link), notes: d.notes.trim(),
+      name: d.name.trim().slice(0, 80), cats: CATS.map((c) => c.id).filter((id) => d.cats.includes(id)), ing, steps: d.steps.trim(), link: safeUrl(d.link), notes: d.notes.trim(),
     };
     commit({
       ...state.data,
@@ -418,7 +482,7 @@
     b.innerHTML = `${install ? `<h2 class="sec">Install</h2>${install}` : ''}
       <h2 class="sec">Backup</h2>
       <p class="mu small">Your recipes are stored only on this device. Export a copy now and then, or to move to a new phone.</p>
-      <div class="row even" style="margin-top:20px"><button class="btn ghost" data-act="export">Export</button><button class="btn ghost" data-act="import">Import</button></div>`;
+      <div class="row even tight"><button class="btn ghost" data-act="export">Export</button><button class="btn ghost" data-act="import">Import</button></div>`;
   }
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; updateAppBox(); });
   window.addEventListener('appinstalled', () => { deferredPrompt = null; updateAppBox(); toast('Installed'); });
@@ -463,6 +527,13 @@
       case 'edit': state.editId = v; clearOpen(); state.tab = 'add'; state.draft = draftFrom(state.data.recipes.find((x) => x.id === v)); view.scrollTop = 0; render(); break;
       case 'delete': removeRecipe(v); break;
       case 'save': save(); break;
+      case 'cat': state.cat = v; render(); break;
+      case 'toggleCat': {
+        const d = state.draft; if (!d || !CATS.some((c) => c.id === v)) break;
+        d.cats = d.cats.includes(v) ? d.cats.filter((x) => x !== v) : d.cats.concat(v);
+        el.classList.toggle('on', d.cats.includes(v)); el.setAttribute('aria-pressed', String(d.cats.includes(v)));
+        break;
+      }
       case 'install':
         if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt.userChoice.finally(() => { deferredPrompt = null; updateAppBox(); }); }
         break;
