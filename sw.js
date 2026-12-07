@@ -1,15 +1,19 @@
 // Kitchen Notebook service worker: makes the app work offline.
-// Strategy: serve from cache instantly, refresh the cache in the background.
-const CACHE = 'kitchen-notebook-v3';
+// Strategy: always try the network first (so updates show immediately), fall back to the cache when offline.
+const CACHE = 'kitchen-notebook-v4';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
   'icons/apple-touch-icon.png', 'icons/favicon-32.png',
-  'fonts/bodoni-moda-latin-opsz-normal.woff2', 'fonts/bodoni-moda-latin-opsz-italic.woff2', 'fonts/hanken-grotesk-latin-wght-normal.woff2',
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // add files one by one so a single missing file can never block the update
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => Promise.all(SHELL.map((u) => c.add(new Request(u, { cache: 'reload' })).catch(() => {}))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (e) => {
@@ -24,15 +28,15 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   e.respondWith(
-    caches.open(CACHE).then(async (cache) => {
-      const cached = await cache.match(req, { ignoreSearch: true });
-      const fresh = fetch(req).then((res) => {
-        if (res && res.ok) cache.put(req, res.clone());
+    fetch(req, { cache: 'no-cache' })
+      .then((res) => {
+        if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
         return res;
-      }).catch(() => null);
-      if (cached) { e.waitUntil(fresh); return cached; }
-      const res = await fresh;
-      return res || (req.mode === 'navigate' ? cache.match('index.html') : Response.error());
-    })
+      })
+      .catch(async () => {
+        const cache = await caches.open(CACHE);
+        return (await cache.match(req, { ignoreSearch: true }))
+          || (req.mode === 'navigate' ? cache.match('index.html') : Response.error());
+      })
   );
 });
