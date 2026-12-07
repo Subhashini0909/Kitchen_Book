@@ -247,12 +247,15 @@ window.addEventListener('error', (e) => {
     ['Paruppu Urundai Kuzhambu', 'curry', 'toor dal|½ cup;chana dal|½ cup;dry red chilli|4;fennel seeds|1 tsp;onion|1;tamarind|lemon-sized;sambar powder|1½ tbsp;tomato|1;mustard seeds|1 tsp;curry leaves|1 sprig;oil|3 tbsp;salt|1½ tsp', 'Soak and grind dals with chilli, fennel and salt coarsely; shape into balls and steam.~Boil onion, tomato, sambar powder, tamarind water, salt into a kuzhambu.~Drop in the steamed balls; simmer 5 minutes; temper.', ''],
   ];
   // Dishes eaten alongside a main (poriyal, kootu, rasam, kurma, egg fries, raita...)
-  const SIDE_RE = /podimas|kalakki|bhurji|omelet|poriyal|\bfry\b|roast|varuval|chukka|thokku|pachadi|raita|kosumalli|kootu|molagootal|mulagootal|masiyal|rasam|soup|chutney|thogayal|thuvaiyal|pickle|oorugai|kurma|salna|sagu|potato masala|tiffin sambar|paruppu \(plain|kola urundai|sundal|payasam|kanji|milagai podi/;
-  const SIDE_OWN = ['snack', 'sweet', 'drinks', 'chutney'];
+  // Side dish = dry or semi-dry accompaniment: kootu, poriyal, fry, roast, thokku, chukka, podimas... (not gravies, rasam or kurma)
+  const SIDE_RE = /podimas|kalakki|bhurji|omelet|poriyal|\bfry\b|roast|varuval|chukka|thokku|kootu|molagootal|mulagootal|masiyal|potato masala|pepper chicken/;
+  // Things that are never planned as a main meal (sides plus gravies/liquids served with a main)
+  const NON_MAIN_RE = /podimas|kalakki|bhurji|omelet|poriyal|\bfry\b|roast|varuval|chukka|thokku|pachadi|raita|kosumalli|kootu|molagootal|mulagootal|masiyal|rasam|soup|chutney|thogayal|thuvaiyal|pickle|oorugai|kurma|salna|sagu|potato masala|tiffin sambar|paruppu \(plain|kola urundai|sundal|payasam|kanji|milagai podi/;
+  const SIDE_OWN = ['sweet', 'drinks', 'chutney', 'salad'];
   const TN_RECIPES = TN_RAW.map((r, i) => ({
     id: 'tn' + String(i + 1).padStart(3, '0'),
     name: r[0],
-    cats: r[1].split(',').concat(SIDE_RE.test(r[0].toLowerCase()) && !/kanji/i.test(r[0]) && !r[1].split(',').some((c) => SIDE_OWN.includes(c)) ? ['side'] : []),
+    cats: r[1].split(',').concat(SIDE_RE.test(r[0].toLowerCase()) && !r[1].split(',').some((c) => SIDE_OWN.includes(c)) ? ['side'] : []),
     ing: r[2].split(';').map((x) => { const p = x.split('|'); return [p[0].trim(), (p[1] || '').trim()]; }),
     steps: r[3].split('~').join('\n'),
     link: '',
@@ -263,10 +266,14 @@ window.addEventListener('error', (e) => {
   function withPrebuilt(d) {
     const offered = new Set(d.offered || []);
     const have = new Set(d.recipes.map((r) => r.id));
-    if (!offered.has('migr:side1')) { // one-time: tag the matching pre-built dishes as side dishes
+    if (!offered.has('migr:side2')) { // one-time: side dish = dry/semi-dry dishes only (fixes the first, wider tagging)
       const sideIds = new Set(TN_RECIPES.filter((r) => r.cats.includes('side')).map((r) => r.id)); sideIds.add('s2');
-      d.recipes.forEach((r) => { if (sideIds.has(r.id) && !r.cats.includes('side')) r.cats = r.cats.concat('side'); });
-      offered.add('migr:side1');
+      const tnIds = new Set(TN_RECIPES.map((r) => r.id));
+      d.recipes.forEach((r) => {
+        if (sideIds.has(r.id) && !r.cats.includes('side')) r.cats = r.cats.concat('side');
+        else if (tnIds.has(r.id) && !sideIds.has(r.id) && r.cats.includes('side')) r.cats = r.cats.filter((c) => c !== 'side');
+      });
+      offered.add('migr:side2');
     }
     const fresh = TN_RECIPES.filter((r) => !offered.has(r.id));
     fresh.forEach((r) => { offered.add(r.id); if (!have.has(r.id)) d.recipes.push({ ...r, cats: r.cats.slice(), ing: r.ing.map((i) => i.slice()) }); });
@@ -560,7 +567,7 @@ window.addEventListener('error', (e) => {
   const isSouth = (r) => /^tn\d/.test(r.id) || SOUTH_RE.test(norm(r.name));
   function fitsSlot(r, slot) {
     const n = norm(r.name), c = r.cats;
-    if (c.some((x) => NOT_MAIN_CATS.includes(x)) || SIDE_RE.test(n)) return false;
+    if (c.some((x) => NOT_MAIN_CATS.includes(x)) || NON_MAIN_RE.test(n)) return false;
     const bf = c.includes('tiffin') || /upma|pongal/.test(n);
     if (slot === 'b') return bf;
     if (slot === 'l') return !bf && (c.includes('rice') || ((c.includes('curry') || c.includes('nonveg')) && GRAVY_RE.test(n)));
@@ -571,7 +578,7 @@ window.addEventListener('error', (e) => {
     const all = state.data.recipes, other = !!(opts && opts.other), pantry = state.data.pantry;
     let pool = all.filter((r) => fitsSlot(r, slot) && (other || isSouth(r)));
     if (!pool.length) pool = all.filter((r) => fitsSlot(r, slot));
-    if (!pool.length) pool = all.filter((r) => !r.cats.some((x) => NOT_MAIN_CATS.includes(x)) && !SIDE_RE.test(norm(r.name)));
+    if (!pool.length) pool = all.filter((r) => !r.cats.some((x) => NOT_MAIN_CATS.includes(x)) && !NON_MAIN_RE.test(norm(r.name)));
     if (opts && opts.pantry && pantry.length) { // "use what I have": keep dishes the pantry mostly covers
       let m = pool.filter((r) => pantryScore(r, pantry) >= 0.5);
       if (m.length < 3) m = pool.filter((r) => pantryScore(r, pantry) > 0);
