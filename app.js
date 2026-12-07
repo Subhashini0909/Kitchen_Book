@@ -130,6 +130,7 @@
     state.data = d;
     try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { toast('Could not save: storage is full or blocked'); }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    syncChanged();
   }
 
   /* ---------- state ---------- */
@@ -466,6 +467,215 @@
     setPlan({ result: null }); view.scrollTop = 0; render();
   }
 
+  /* ---------- account + sync (Supabase over plain fetch; optional) ---------- */
+  const CFG = window.KN_CONFIG || {};
+  const SB = String(CFG.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const SB_KEY = String(CFG.SUPABASE_ANON_KEY || '').trim();
+  const syncOn = /^https:\/\/[^/\s]+$/.test(SB) && !!SB_KEY;
+  const META = 'kitchen.sync.v1';
+  const meta = (() => { try { const m = JSON.parse(localStorage.getItem(META)); if (m && typeof m === 'object') return m; } catch (e) { /* none yet */ } return {}; })();
+  const saveMeta = () => { try { localStorage.setItem(META, JSON.stringify(meta)); } catch (e) { /* ignore */ } };
+  const sync = { status: 'idle', detail: '', busy: false, again: false, timer: 0, recovery: null };
+  const auth = { open: false, mode: 'in', email: '', err: '', note: '', busy: false };
+
+  async function sb(path, { method = 'GET', body, token, headers } = {}) {
+    const res = await fetch(SB + path, {
+      method, body: body ? JSON.stringify(body) : undefined,
+      headers: { apikey: SB_KEY, 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(headers || {}) },
+    });
+    let json = null; try { json = await res.json(); } catch (e) { /* empty body */ }
+    if (!res.ok) {
+      const err = new Error((json && (json.error_description || json.msg || json.message)) || 'Request failed (' + res.status + ')');
+      err.status = res.status; throw err;
+    }
+    return json;
+  }
+  function setSession(j, user) {
+    const u = user || j.user || {};
+    meta.session = {
+      access_token: j.access_token, refresh_token: j.refresh_token,
+      expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600),
+      user: { id: u.id, email: u.email },
+    };
+    saveMeta();
+  }
+  let refreshing = null;
+  function freshToken() {
+    const s = meta.session; if (!s) return Promise.reject(new Error('Signed out'));
+    if (s.expires_at - 60 > Date.now() / 1000) return Promise.resolve(s.access_token);
+    if (!refreshing) {
+      refreshing = sb('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: s.refresh_token } })
+        .then((j) => { setSession(j, s.user); return meta.session.access_token; })
+        .catch((e) => { if (e.status >= 400 && e.status < 500) endSession('Your session expired. Please sign in again.'); throw e; })
+        .finally(() => { refreshing = null; });
+    }
+    return refreshing;
+  }
+  function endSession(msg) {
+    meta.session = null; meta.rev = null; meta.dirty = false; saveMeta();
+    sync.status = 'idle'; clearTimeout(sync.timer);
+    if (msg) { auth.err = msg; auth.mode = 'in'; auth.open = true; }
+    renderAuth(); refreshAccount();
+  }
+
+  const seedIds = new Set(SEED.map((s) => s.id));
+  function mergeData(local, remote, first) {
+    const byId = new Map(remote.recipes.map((r) => [r.id, r]));
+    local.recipes.forEach((r) => { if (first && seedIds.has(r.id) && !byId.has(r.id)) return; byId.set(r.id, r); });
+    const pantry = [...new Set(remote.pantry.concat(local.pantry))];
+    const plan = first && remote.plan.result ? remote.plan : local.plan;
+    return { recipes: [...byId.values()], pantry, plan };
+  }
+  function applyRemote(d) {
+    state.data = d;
+    try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* ignore */ }
+    if (state.tab !== 'add') render();
+  }
+  function setStatus(s, detail) { sync.status = s; sync.detail = detail || ''; refreshAccount(); }
+
+  function syncChanged() {
+    if (!syncOn || !meta.session) return;
+    meta.dirty = true; saveMeta(); setStatus('pending');
+    clearTimeout(sync.timer); sync.timer = setTimeout(syncNow, 1200);
+  }
+  async function syncNow() {
+    if (!syncOn || !meta.session) return;
+    if (sync.busy) { sync.again = true; return; }
+    sync.busy = true; setStatus('syncing');
+    try {
+      const token = await freshToken();
+      const uid = meta.session.user.id;
+      const rows = await sb('/rest/v1/notebooks?select=data,updated_at&user_id=eq.' + encodeURIComponent(uid), { token });
+      const row = rows && rows[0];
+      let needPush = !row;
+      if (row && row.updated_at !== meta.rev) {
+        const remote = cleanData(row.data || {});
+        if (meta.rev && !meta.dirty) applyRemote(remote);            // another device changed things: take theirs
+        else { applyRemote(mergeData(state.data, remote, !meta.rev)); needPush = true; } // first sign-in or both changed: combine
+      } else if (row && meta.dirty) needPush = true;
+      if (needPush) {
+        const sent = state.data;
+        const out = await sb('/rest/v1/notebooks?on_conflict=user_id', {
+          method: 'POST', token, headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+          body: { user_id: uid, data: sent, updated_at: new Date().toISOString() },
+        });
+        meta.rev = out && out[0] && out[0].updated_at;
+        meta.dirty = state.data !== sent;
+      } else { meta.rev = row.updated_at; meta.dirty = false; }
+      saveMeta();
+      if (meta.dirty) sync.again = true;
+      setStatus('ok');
+    } catch (e) {
+      if (meta.session) setStatus(e.status ? 'error' : 'offline', e.message);
+    } finally {
+      sync.busy = false;
+      if (sync.again && meta.session) { sync.again = false; syncNow(); } else sync.again = false;
+    }
+  }
+  const syncText = () => ({
+    syncing: 'Syncing…', pending: 'Saving changes…', ok: 'All changes are saved to your account.',
+    offline: 'You are offline. Changes will sync when you reconnect.', error: 'Sync problem: ' + sync.detail,
+  }[sync.status] || '');
+
+  function afterSignIn() {
+    const uid = meta.session.user.id;
+    if (meta.owner && meta.owner !== uid) { // a different person used this device: don't mix notebooks
+      state.data = { recipes: SEED.map((r) => ({ ...r })), pantry: [], plan: cleanPlan(null) };
+      try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+    }
+    meta.owner = uid; meta.rev = null; meta.dirty = false; saveMeta();
+    auth.open = false; auth.err = ''; auth.note = ''; renderAuth(); render();
+    toast('Signed in'); syncNow();
+  }
+  function signOut() {
+    if (meta.dirty && !confirm('Some changes have not synced yet. Sign out anyway?')) return;
+    const token = meta.session && meta.session.access_token;
+    if (token) sb('/auth/v1/logout', { method: 'POST', token }).catch(() => {});
+    endSession(); toast('Signed out. Your recipes stay on this device.');
+  }
+
+  /* sign-in screen */
+  function renderAuth() {
+    const box = $('#auth'); if (!box) return;
+    box.hidden = !auth.open; if (!auth.open) { box.innerHTML = ''; return; }
+    const m = auth.mode;
+    const T = {
+      in: ['Welcome back', 'Sign in to open your notebook on any device.', 'Sign in'],
+      up: ['Create an account', 'Your recipes are saved to your account, so every device sees the same notebook.', 'Create account'],
+      reset: ['Reset password', 'Enter your email and we will send you a link.', 'Send reset link'],
+      newpw: ['New password', 'Choose a new password for your account.', 'Save password'],
+    }[m];
+    const sw = (mode, label) => `<button type="button" class="linkb" data-act="authMode" data-v="${mode}">${label}</button>`;
+    box.innerHTML = `<div class="authCard">
+      <h1>${esc(T[0])}</h1><p class="lede">${esc(T[1])}</p>
+      <form id="authForm" novalidate>
+        ${m !== 'newpw' ? `<label class="label" for="aEmail">Email</label><input id="aEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" maxlength="120" value="${esc(auth.email)}">` : ''}
+        ${m !== 'reset' ? `<label class="label" for="aPass">${m === 'newpw' ? 'New password' : 'Password'}</label><input id="aPass" type="password" autocomplete="${m === 'in' ? 'current-password' : 'new-password'}" maxlength="72">` : ''}
+        <p class="err" role="alert">${esc(auth.err)}</p><p class="note" role="status">${esc(auth.note)}</p>
+        <button class="btn" type="submit"${auth.busy ? ' disabled' : ''}>${auth.busy ? 'Please wait…' : esc(T[2])}</button>
+      </form>
+      <div>
+        ${m === 'in' ? sw('up', 'New here? Create an account') + sw('reset', 'Forgot password?') : ''}
+        ${m === 'up' || m === 'reset' ? sw('in', 'I already have an account') : ''}
+        ${m !== 'newpw' ? `<button type="button" class="linkb quiet" data-act="authSkip">Not now, use without an account</button>` : ''}
+      </div></div>`;
+  }
+  async function submitAuth() {
+    if (auth.busy) return;
+    const email = (($('#aEmail') || {}).value || auth.email || '').trim().toLowerCase();
+    const pass = ($('#aPass') || {}).value || '';
+    auth.email = email; auth.err = ''; auth.note = '';
+    const m = auth.mode;
+    if (m !== 'newpw' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { auth.err = 'Enter a valid email address.'; return renderAuth(); }
+    if (m !== 'reset' && pass.length < 6) { auth.err = 'Password must be at least 6 characters.'; return renderAuth(); }
+    auth.busy = true; renderAuth();
+    try {
+      if (m === 'in') {
+        setSession(await sb('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password: pass } }));
+        auth.busy = false; return afterSignIn();
+      }
+      if (m === 'up') {
+        const j = await sb('/auth/v1/signup', { method: 'POST', body: { email, password: pass } });
+        if (j && j.access_token) { setSession(j); auth.busy = false; return afterSignIn(); }
+        auth.mode = 'in'; auth.note = 'Account created. Check your email for a confirmation link, then sign in.';
+      } else if (m === 'reset') {
+        await sb('/auth/v1/recover', { method: 'POST', body: { email } });
+        auth.mode = 'in'; auth.note = 'If that email has an account, a reset link is on its way.';
+      } else if (m === 'newpw' && sync.recovery) {
+        const rec = sync.recovery;
+        const u = await sb('/auth/v1/user', { method: 'PUT', token: rec.access_token, body: { password: pass } });
+        sync.recovery = null; setSession(rec, u); auth.busy = false; return afterSignIn();
+      }
+    } catch (e) {
+      auth.err = e.status ? (e.status === 400 && m === 'in' ? 'Wrong email or password, or the email is not confirmed yet.' : e.message) : 'Could not reach the server. Check your connection.';
+    }
+    auth.busy = false; renderAuth();
+  }
+  function openAuth(mode) { auth.open = true; auth.mode = mode || 'in'; auth.err = ''; auth.note = ''; renderAuth(); }
+  function refreshAccount() { if (!state.open && state.tab === 'book') updateAppBox(); }
+
+  /* links from confirmation / reset emails arrive as #access_token=... */
+  async function handleEmailLink() {
+    const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+    if (!h.get('access_token') && !h.get('error_description')) return false;
+    history.replaceState({}, '', location.pathname + location.search);
+    if (h.get('error_description')) { openAuth('in'); auth.err = h.get('error_description').replace(/\+/g, ' '); renderAuth(); return true; }
+    const tok = { access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_in: Number(h.get('expires_in')) || 3600 };
+    if (h.get('type') === 'recovery') { sync.recovery = tok; openAuth('newpw'); return true; }
+    try { setSession(tok, await sb('/auth/v1/user', { token: tok.access_token })); afterSignIn(); }
+    catch (e) { openAuth('in'); auth.err = 'That link has expired. Please sign in.'; renderAuth(); }
+    return true;
+  }
+  function startSync() {
+    if (!syncOn) return;
+    handleEmailLink().then((handled) => {
+      if (!handled && !meta.session && !meta.skipped) openAuth('in');
+      else if (meta.session) syncNow();
+    });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && meta.session) syncNow(); });
+    window.addEventListener('online', () => { if (meta.session) syncNow(); });
+  }
+
   /* ---------- install + backup ---------- */
   let deferredPrompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -479,9 +689,14 @@
       else if (isIOS()) install = `<p class="mu small">To install on iPhone or iPad: tap the Share button in Safari, then choose <b>Add to Home Screen</b>.</p>`;
       else install = `<p class="mu small">To install: open your browser menu and choose <b>Install app</b> or <b>Add to Home screen</b>.</p>`;
     }
-    b.innerHTML = `${install ? `<h2 class="sec">Install</h2>${install}` : ''}
+    const account = !syncOn ? '' : meta.session
+      ? `<h2 class="sec">Account</h2><p class="mu small">Signed in as <b>${esc(meta.session.user.email || '')}</b>. ${esc(syncText())}</p>
+         <div class="row even tight"><button class="btn ghost" data-act="syncNow">Sync now</button><button class="btn ghost" data-act="signOut">Sign out</button></div>`
+      : `<h2 class="sec">Account</h2><p class="mu small">Sign in to see the same recipes on your phone, tablet and computer.</p>
+         <button class="btn ghost" data-act="signIn">Sign in or create account</button>`;
+    b.innerHTML = `${account}${install ? `<h2 class="sec">Install</h2>${install}` : ''}
       <h2 class="sec">Backup</h2>
-      <p class="mu small">Your recipes are stored only on this device. Export a copy now and then, or to move to a new phone.</p>
+      <p class="mu small">${meta.session ? 'Your recipes are saved to your account. You can still export a copy now and then.' : 'Your recipes are stored only on this device. Export a copy now and then, or to move to a new phone.'}</p>
       <div class="row even tight"><button class="btn ghost" data-act="export">Export</button><button class="btn ghost" data-act="import">Import</button></div>`;
   }
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; updateAppBox(); });
@@ -537,6 +752,11 @@
       case 'install':
         if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt.userChoice.finally(() => { deferredPrompt = null; updateAppBox(); }); }
         break;
+      case 'signIn': openAuth('in'); break;
+      case 'signOut': signOut(); break;
+      case 'syncNow': syncNow(); break;
+      case 'authMode': auth.mode = v; auth.err = ''; auth.note = ''; renderAuth(); break;
+      case 'authSkip': auth.open = false; meta.skipped = true; saveMeta(); renderAuth(); break;
       case 'export': exportData(); break;
       case 'import': $('#importFile').click(); break;
       case 'planRange': setOpts({ range: v }); break;
@@ -558,9 +778,11 @@
   });
   document.addEventListener('input', (e) => {
     const t = e.target;
-    if (t.id === 'q') { state.q = t.value; $('#list').innerHTML = listHtml(); }
+    if (t.id === 'aEmail') auth.email = t.value;
+    else if (t.id === 'q') { state.q = t.value; $('#list').innerHTML = listHtml(); }
     else if (t.dataset && t.dataset.k && state.draft) state.draft[t.dataset.k] = t.value;
   });
+  document.addEventListener('submit', (e) => { if (e.target.id === 'authForm') { e.preventDefault(); submitAuth(); } });
   $('#importFile').addEventListener('change', (e) => {
     const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) importData(f);
   });
@@ -569,6 +791,7 @@
   history.replaceState({}, '');
   $('#app').classList.add('boot');
   render();
+  startSync();
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     const hadController = !!navigator.serviceWorker.controller;
     let reloaded = false;

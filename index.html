@@ -7,7 +7,7 @@
   <meta name="description" content="A private, offline cooking notebook. Type what you have, see what you can cook.">
   <meta name="theme-color" content="#FBF4E6">
   <meta name="color-scheme" content="light">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://*.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
@@ -36,11 +36,13 @@
       <button class="navI" data-act="tab" data-v="book"><span class="navT">Collection</span><i class="dot"></i></button>
       <button class="navI" data-act="tab" data-v="add"><span class="navT">New recipe</span><i class="dot"></i></button>
     </nav>
-    <p class="side">A private, offline notebook. Your recipes stay on this device.</p>
+    <p class="side">A private notebook that works offline. Sign in to keep your recipes on all your devices.</p>
   </div>
+  <div id="auth" hidden></div>
   <div id="toast" role="status" aria-live="polite"></div>
   <input type="file" id="importFile" accept="application/json,.json" hidden>
   <noscript><p style="padding:24px;color:#3A2A1F">Kitchen Notebook needs JavaScript to run.</p></noscript>
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
