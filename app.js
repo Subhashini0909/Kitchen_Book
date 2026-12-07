@@ -350,14 +350,14 @@
     const range = RANGES.some((x) => x.id === o.range) ? o.range : '7d';
     let slots = Array.isArray(o.slots) ? slotIds.filter((id) => o.slots.includes(id)) : [];
     if (!slots.length) slots = ['d'];
-    const opts = { range, slots, pantry: o.pantry !== false, other: o.other === true };
+    const opts = { range, slots, pantry: o.pantry === true, other: o.other === true };
     let result = null;
     const r = p && p.result;
     if (r && RANGES.some((x) => x.id === r.range) && Array.isArray(r.days) && Array.isArray(r.slots) && typeof r.start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.start)) {
       const rs = slotIds.filter((id) => r.slots.includes(id));
       const n = rangeDays(rangeOf(r.range));
       const days = r.days.slice(0, n).map((d) => (Array.isArray(d) ? rs.map((_, k) => str(d[k], 40)) : null));
-      if (rs.length && days.length === n && days.every(Boolean)) result = { range: r.range, slots: rs, start: r.start, days };
+      if (rs.length && days.length === n && days.every(Boolean)) result = { range: r.range, slots: rs, start: r.start, days, struck: Array.isArray(r.struck) ? [...new Set(r.struck.filter((x) => typeof x === 'string').map((x) => x.slice(0, 60)))].slice(0, 300) : [] };
     }
     return { opts, result };
   }
@@ -556,18 +556,23 @@
     return c.includes('tiffin') || c.includes('rice');
   }
   // Dishes suggested for a slot: South Indian mains first; falls back to wider choices if there are too few.
-  function poolFor(slot, other) {
-    const all = state.data.recipes;
+  function poolFor(slot, opts) {
+    const all = state.data.recipes, other = !!(opts && opts.other), pantry = state.data.pantry;
     let pool = all.filter((r) => fitsSlot(r, slot) && (other || isSouth(r)));
     if (!pool.length) pool = all.filter((r) => fitsSlot(r, slot));
     if (!pool.length) pool = all.filter((r) => !r.cats.some((x) => NOT_MAIN_CATS.includes(x)) && !SIDE_RE.test(norm(r.name)));
+    if (opts && opts.pantry && pantry.length) { // "use what I have": keep dishes the pantry mostly covers
+      let m = pool.filter((r) => pantryScore(r, pantry) >= 0.5);
+      if (m.length < 3) m = pool.filter((r) => pantryScore(r, pantry) > 0);
+      if (m.length) pool = m;
+    }
     return pool.length ? pool : all;
   }
   function buildPlan(opts) {
     const { pantry } = state.data;
     const n = rangeDays(rangeOf(opts.range)), per = opts.slots.length;
     const queues = opts.slots.map(() => []), prevs = opts.slots.map(() => null);
-    const pools = opts.slots.map((sid) => poolFor(sid, opts.other));
+    const pools = opts.slots.map((sid) => poolFor(sid, opts));
     const days = [];
     for (let d = 0; d < n; d++) {
       const day = [];
@@ -583,7 +588,7 @@
       days.push(day);
     }
     const t = new Date(), p2 = (x) => String(x).padStart(2, '0');
-    return { range: opts.range, slots: opts.slots.slice(), start: `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`, days };
+    return { range: opts.range, slots: opts.slots.slice(), start: `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`, days, struck: [] };
   }
   function dayLabel(res, i) {
     const r = rangeOf(res.range);
@@ -600,6 +605,37 @@
     return [...map].sort((x, y) => x[0].localeCompare(y[0]));
   }
 
+  const buyLeft = (res, buy) => { const g = new Set(res.struck || []); const left = buy.filter(([n]) => !g.has(n)).length; return left ? `${left} left to buy.` : 'All ticked off.'; };
+  function toggleBuy(name, el) {
+    const res = state.data.plan.result; if (!res) return;
+    const g = new Set(res.struck || []);
+    if (g.has(name)) g.delete(name); else g.add(name);
+    setPlan({ result: { ...res, struck: [...g] } });
+    el.classList.toggle('got', g.has(name)); el.setAttribute('aria-pressed', String(g.has(name)));
+    const out = $('#buyLeft'); if (out) out.textContent = buyLeft(state.data.plan.result, shopList(state.data.plan.result));
+  }
+  function buyText() {
+    const res = state.data.plan.result; if (!res) return '';
+    const g = new Set(res.struck || []);
+    const items = shopList(res).filter(([n]) => !g.has(n));
+    if (!items.length) return '';
+    return 'Shopping list\n' + items.map(([n, c]) => `- ${n}${c > 1 ? ' (' + c + ' meals)' : ''}`).join('\n');
+  }
+  async function copyText(t) {
+    try { await navigator.clipboard.writeText(t); return true; } catch (e) { /* try the old way */ }
+    try {
+      const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.className = 'offscreen';
+      document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
+    } catch (e) { return false; }
+  }
+  async function shareBuy(copyOnly) {
+    const t = buyText(); if (!t) return toast('Nothing left to buy');
+    if (!copyOnly && navigator.share) {
+      try { await navigator.share({ title: 'Shopping list', text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    toast((await copyText(t)) ? 'List copied. Paste it into any chat.' : 'Could not copy the list');
+  }
+
   function planView() {
     const { recipes, pantry, plan } = state.data;
     const o = plan.opts, res = plan.result;
@@ -611,9 +647,16 @@
       <div class="opts">${RANGES.map((x) => opt('planRange', x.id, x.label, o.range === x.id)).join('')}</div>
       <h2 class="sec">Meals each day</h2>
       <div class="opts">${SLOTS.map((x) => opt('planSlot', x.id, x.label, o.slots.includes(x.id))).join('')}</div>
-      <h2 class="sec">Preference</h2>
-      <div class="opts">${opt('planPantry', '', 'Favour what I have', o.pantry)}${opt('planOther', '', 'Include other cuisines', o.other)}</div>
-      <p class="mu small mt16">${pantry.length ? 'Dishes that use more of your ingredients are picked more often.' : 'Add ingredients on the Tonight tab to use this.'}</p>
+      <h2 class="sec">Plan from</h2>
+      <div class="opts">${opt('planMode', 'rand', 'Random mix', !o.pantry)}${opt('planMode', 'have', 'What I have', o.pantry)}${opt('planOther', '', 'Include other cuisines', o.other)}</div>
+      ${o.pantry ? `
+        <p class="mu small mt16">${pantry.length ? 'Only dishes your ingredients mostly cover are planned. Add or remove ingredients below.' : 'Add the ingredients you have, separated by commas.'}</p>
+        <div class="row">
+          <input id="pantryInp" placeholder="rice, dal, onion, tomato…" maxlength="80" autocapitalize="none" autocomplete="off" autocorrect="off" enterkeyhint="done" aria-label="Ingredients you have">
+          <button class="btn" data-act="addPantry">Add</button>
+        </div>
+        <div class="chips">${pantry.map((p) => `<button class="chip" data-act="rmPantry" data-v="${esc(p)}" aria-label="Remove ${esc(p)}">${esc(p)}</button>`).join('')}</div>`
+        : '<p class="mu small mt16">A varied plan picked at random from your collection.</p>'}
       ${recipes.length
         ? `${recipes.length < 7 ? '<p class="mu small">Some dishes will repeat. Add more recipes for more variety.</p>' : ''}<div class="row even"><button class="btn" data-act="planMake">${res ? 'Create new plan' : 'Create plan'}</button></div>`
         : '<p class="empty">Add a recipe first, then come back to plan your meals.</p>'}`;
@@ -622,7 +665,7 @@
     const per = res.slots.length;
     const slotName = (id) => (SLOTS.find((s) => s.id === id) || {}).label || '';
     const optsFor = (slot) => {
-      const sug = poolFor(slot, o.other), ids = new Set(sug.map((x) => x.id));
+      const sug = poolFor(slot, o), ids = new Set(sug.map((x) => x.id));
       const op = (r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`;
       const rest = recipes.filter((r) => !ids.has(r.id)).sort((a, b) => a.name.localeCompare(b.name));
       return `<option value="">Change…</option><option value="__skip">Skip this meal</option>
@@ -648,7 +691,7 @@
           </div>`;
         }).join('')}
       </div>`).join('');
-    const buy = shopList(res);
+    const buy = shopList(res), struck = new Set(res.struck || []);
     return `<div class="plan">${setup}
       <div id="planOut">
         <h2 class="sec">Your plan</h2>
@@ -656,7 +699,9 @@
         ${days}
         <h2 class="sec">To buy</h2>
         ${buy.length
-          ? `<p class="mu small mt16">Ingredients you have not marked as in stock, with the number of meals that use them.</p><div class="menu">${buy.map(([name, c]) => `<div class="ing"><span class="in">${esc(name)}</span><span class="lead"></span><span class="am">${c} ${c === 1 ? 'meal' : 'meals'}</span></div>`).join('')}</div>`
+          ? `<p class="mu small mt16">Tap an item you already have to strike it out. <span id="buyLeft">${buyLeft(res, buy)}</span></p>
+            <div class="menu buy">${buy.map(([name, c]) => `<div class="ing tick${struck.has(name) ? ' got' : ''}" role="button" tabindex="0" aria-pressed="${struck.has(name)}" data-act="buyTog" data-v="${esc(name)}"><span class="in">${esc(name)}</span><span class="lead"></span><span class="am">${c} ${c === 1 ? 'meal' : 'meals'}</span></div>`).join('')}</div>
+            <div class="row even"><button class="btn ghost" data-act="buyShare">Share list</button><button class="btn ghost" data-act="buyCopy">Copy list</button></div>`
           : '<p class="empty">Nothing to buy. You have everything for this plan.</p>'}
         <div class="row even">
           <button class="btn ghost" data-act="planAgain">Reshuffle</button>
@@ -734,6 +779,7 @@
   }
   function makePlan(opts) {
     if (!state.data.recipes.length) return toast('Add a recipe first');
+    if (opts.pantry && !state.data.pantry.length) return toast('Add the ingredients you have first');
     setPlan({ opts, result: buildPlan(opts) }); render();
     const out = $('#planOut'); if (out) out.scrollIntoView({ block: 'start' });
     toast('Plan ready');
@@ -742,7 +788,7 @@
     const [d, k] = String(v).split(':').map(Number);
     const { pantry, plan } = state.data, res = plan.result;
     if (!res || !res.days[d] || res.days[d][k] === undefined) return;
-    const day = res.days[d], cur = day[k], all = poolFor(res.slots[k], plan.opts.other);
+    const day = res.days[d], cur = day[k], all = poolFor(res.slots[k], plan.opts);
     let pool = all.filter((r) => r.id !== cur && !day.includes(r.id));
     if (!pool.length) pool = all.filter((r) => r.id !== cur);
     if (!pool.length) return toast('No other dish to swap in');
@@ -1058,7 +1104,7 @@
       case 'import': $('#importFile').click(); break;
       case 'planRange': setOpts({ range: v }); break;
       case 'planSlot': toggleSlot(v); break;
-      case 'planPantry': setOpts({ pantry: !state.data.plan.opts.pantry }); break;
+      case 'planMode': setOpts({ pantry: v === 'have' }); break;
       case 'planOther': setOpts({ other: !state.data.plan.opts.other }); break;
       case 'planMake': makePlan(state.data.plan.opts); break;
       case 'planAgain': {
@@ -1067,6 +1113,9 @@
         break;
       }
       case 'planSwap': swapSlot(v); break;
+      case 'buyTog': toggleBuy(v, el); break;
+      case 'buyShare': shareBuy(false); break;
+      case 'buyCopy': shareBuy(true); break;
       case 'planClear': clearPlan(); break;
     }
   });

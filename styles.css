@@ -149,6 +149,12 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible { outline: 
 .menu { margin: 0; padding: 0; }
 .ing { display: flex; align-items: baseline; gap: 10px; padding: 10px 0; font-size: 18px; }
 .ing .in { flex: none; max-width: 65%; }
+.buy .ing { cursor: pointer; align-items: center; }
+.buy .ing::before { content: ''; flex: none; width: 16px; height: 16px; border: 1.5px solid var(--line2); border-radius: 2px; }
+.buy .ing.got::before { background: var(--accent); border-color: var(--accent); }
+.buy .ing.got .in { text-decoration: line-through; color: var(--muted); }
+.buy .ing.got .am { opacity: .5; }
+.offscreen { position: fixed; left: -9999px; top: 0; }
 .lead { flex: 1; min-width: 20px; border-bottom: 1px dotted var(--line2); transform: translateY(-4px); }
 .am { flex: none; max-width: 45%; color: var(--muted); text-align: right; }
 .mk .ing::before { content: ''; flex: none; align-self: flex-start; margin-top: .6em; width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--line2); }
