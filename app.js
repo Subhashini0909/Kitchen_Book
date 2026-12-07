@@ -9,6 +9,258 @@
     { id: 's4', name: 'Dal Tadka', cats: ['dal'], ing: [['toor dal', '1 cup'], ['turmeric', '½ tsp'], ['salt', '1 tsp'], ['onion', '1, chopped'], ['tomato', '1, chopped'], ['garlic', '4 cloves'], ['cumin seeds', '1 tsp'], ['ghee', '1 tbsp']], steps: 'Pressure cook dal with turmeric, salt, 3 cups water for 4 whistles.\nHeat ghee; add cumin and garlic.\nAdd onion and tomato; cook until soft.\nMix into dal; simmer 5 minutes.', link: '', notes: '' },
   ];
 
+  /* ---------- pre-built Tamil Nadu recipes ----------
+     Format: [name, categories, 'ingredient|amount;…', 'step~step~…', notes]
+     Ids come from the position in this list (tn001, tn002…). Only ever ADD new recipes at the END,
+     so existing ids never change. People who delete one will not see it come back. */
+  const TN_RAW = [
+    // ----- Tiffin & breakfast -----
+    ['Idli', 'tiffin,breakfast', 'idli rice|2 cups;urad dal|½ cup;fenugreek seeds|½ tsp;salt|1 tsp;water|as needed', 'Soak rice, and dal with fenugreek, separately for 4–5 hours.~Grind dal fluffy and rice slightly coarse; mix with salt.~Ferment 8–10 hours until risen.~Pour into greased idli moulds and steam 10–12 minutes.', 'Serve with sambar and chutney.'],
+    ['Plain Dosa', 'tiffin,breakfast', 'dosa rice|2 cups;urad dal|½ cup;fenugreek seeds|1 tsp;salt|1 tsp;oil|for cooking', 'Soak rice, dal and fenugreek 5 hours; grind smooth.~Add salt and ferment overnight.~Spread a ladle of batter thin on a hot tawa.~Drizzle oil, cook until golden and crisp; serve folded.', ''],
+    ['Masala Dosa', 'tiffin,breakfast', 'dosa batter|3 cups;potato|3 large, boiled;onion|2, sliced;mustard seeds|1 tsp;curry leaves|1 sprig;green chilli|2;turmeric|½ tsp;salt|1 tsp;oil|3 tbsp', 'Temper mustard, curry leaves and chilli in oil.~Add onion; cook till soft, then turmeric and salt.~Add mashed potato and mix well.~Make crisp dosas, place filling inside and fold.', ''],
+    ['Rava Dosa', 'tiffin,breakfast', 'rava (semolina)|1 cup;rice flour|½ cup;maida|¼ cup;onion|1, chopped;green chilli|2;cumin seeds|1 tsp;pepper|½ tsp;curry leaves|1 sprig;salt|1 tsp;water|3½ cups', 'Mix everything into a very thin, watery batter; rest 15 minutes.~Heat tawa well; pour batter from edges to centre in a lacy pattern.~Drizzle oil; cook until crisp and golden. No flipping needed.', 'Stir the batter before every dosa.'],
+    ['Set Dosa', 'tiffin,breakfast', 'dosa rice|2 cups;urad dal|½ cup;poha (aval)|¼ cup;fenugreek seeds|1 tsp;cooked rice|2 tbsp;salt|1 tsp', 'Soak rice, dal, fenugreek and poha 4 hours; grind smooth with cooked rice.~Ferment overnight.~Pour thick small dosas on a tawa, cover and cook one side only.', 'Serve with vada curry or sagu.'],
+    ['Ragi Dosa', 'tiffin,diet,breakfast', 'ragi flour|1 cup;rice flour|½ cup;urad dal flour|2 tbsp;onion|1, chopped;curry leaves|1 sprig;green chilli|1;salt|1 tsp;buttermilk|1 cup', 'Mix flours, buttermilk, salt and water into a thin batter; rest 20 minutes.~Add onion, chilli and curry leaves.~Pour on a hot tawa, drizzle oil and cook until crisp.', ''],
+    ['Adai', 'tiffin,breakfast', 'raw rice|1 cup;idli rice|½ cup;toor dal|¼ cup;chana dal|¼ cup;urad dal|2 tbsp;moong dal|2 tbsp;dry red chilli|5;onion|1, chopped;curry leaves|1 sprig;asafoetida|¼ tsp;salt|1 tsp', 'Soak rice and dals 3 hours with the chillies.~Grind coarse with asafoetida and salt.~Mix in onion and curry leaves.~Spread thick on tawa, drizzle oil and cook both sides.', 'Traditional with avial and jaggery.'],
+    ['Onion Uthappam', 'tiffin,breakfast', 'dosa batter|3 cups;onion|2, chopped;green chilli|2;coriander leaves|2 tbsp;oil|3 tbsp', 'Pour a thick round of batter on a hot tawa.~Sprinkle onion, chilli and coriander; press lightly.~Drizzle oil, cook covered, flip and brown the other side.', ''],
+    ['Ven Pongal', 'tiffin,breakfast,rice', 'raw rice|1 cup;moong dal|½ cup;ghee|3 tbsp;pepper|1 tsp;cumin seeds|1 tsp;ginger|1 tbsp, chopped;curry leaves|1 sprig;cashew nuts|10;asafoetida|a pinch;salt|1½ tsp', 'Dry roast moong dal lightly; wash with rice.~Pressure cook with 4½ cups water and salt till very soft.~Fry cashews, pepper, cumin, ginger, curry leaves in ghee.~Mash rice a little, stir in the tempering and extra ghee.', 'Serve with sambar and coconut chutney.'],
+    ['Rava Upma', 'tiffin,breakfast', 'rava (semolina)|1 cup;onion|1, chopped;green chilli|2;ginger|1 tsp;mustard seeds|1 tsp;urad dal|1 tsp;chana dal|1 tsp;curry leaves|1 sprig;oil|2 tbsp;salt|1 tsp;water|2½ cups', 'Dry roast rava until fragrant; set aside.~Temper mustard, dals, curry leaves, chilli, ginger and onion in oil.~Add hot water and salt; bring to a boil.~Pour rava slowly, stirring; cover and cook 3 minutes.', 'A spoon of ghee on top is lovely.'],
+    ['Semiya Upma', 'tiffin,breakfast', 'vermicelli (semiya)|1½ cups;onion|1;green chilli|2;carrot|1 small, chopped;mustard seeds|1 tsp;urad dal|1 tsp;curry leaves|1 sprig;oil|2 tbsp;salt|1 tsp;water|2 cups', 'Roast vermicelli golden in a little oil.~Temper mustard, urad dal, curry leaves; add onion, chilli, carrot.~Add water and salt; boil, add vermicelli.~Cover and cook on low 4–5 minutes.', ''],
+    ['Idiyappam', 'tiffin,breakfast', 'rice flour (idiyappam flour)|2 cups;hot water|2 cups;salt|½ tsp;oil|1 tsp', 'Mix flour, salt and oil; add hot water to make a soft dough.~Fill the idiyappam press and press circles onto greased idli plates.~Steam 8–10 minutes.', 'Serve with coconut milk and sugar, or kurma.'],
+    ['Appam with Coconut Milk', 'tiffin,breakfast', 'raw rice|1½ cups;cooked rice|¼ cup;grated coconut|½ cup;yeast|½ tsp;sugar|1 tbsp;salt|1 tsp;coconut milk|1 cup', 'Soak rice 4 hours; grind with coconut and cooked rice to a smooth batter.~Add yeast, sugar and salt; ferment 6–8 hours.~Pour in an appam pan, swirl to make thin edges.~Cover and cook until the centre is soft.', 'Serve with coconut milk sweetened with sugar.'],
+    ['Kuzhi Paniyaram', 'tiffin,snack', 'idli batter|2 cups;onion|1, chopped;green chilli|2;curry leaves|1 sprig;mustard seeds|½ tsp;coriander leaves|2 tbsp;oil|as needed', 'Temper mustard, curry leaves, onion and chilli; mix into batter.~Heat the paniyaram pan and add a little oil in each cavity.~Fill with batter; cook covered, turning until golden all over.', ''],
+    ['Kothu Parotta', 'tiffin,nonveg', 'parotta|4;egg|2;onion|2, chopped;tomato|2, chopped;green chilli|2;ginger garlic paste|1 tbsp;chilli powder|1 tsp;garam masala|1 tsp;salt|1 tsp;salna or gravy|1 cup;oil|3 tbsp', 'Shred parottas into small pieces.~Sauté onion, chilli, ginger garlic paste and tomato with spices.~Add salna and bring to a boil, scramble in the eggs.~Add parotta and chop it with two spatulas on the tawa for 4–5 minutes.', 'Veg version: skip the egg.'],
+    ['Parotta', 'tiffin', 'maida|3 cups;sugar|1 tsp;salt|1 tsp;egg|1;milk|½ cup;oil|4 tbsp', 'Knead maida, sugar, salt, egg, milk and water into a very soft dough; rest 2 hours with oil.~Make balls, stretch very thin, fold into pleats and coil.~Rest 20 minutes, flatten and cook on tawa with oil.~Clap the cooked parotta to fluff the layers.', ''],
+    ['Chapati', 'tiffin', 'wheat flour (atta)|2 cups;salt|½ tsp;oil|2 tsp;warm water|¾ cup', 'Knead flour, salt, oil and water into a soft dough; rest 20 minutes.~Roll into thin rounds.~Cook on a hot tawa, puffing over flame if possible, brushing with oil.', ''],
+    ['Poori Masala', 'tiffin,breakfast', 'wheat flour|2 cups;potato|3, boiled;onion|2, sliced;green chilli|2;turmeric|½ tsp;mustard seeds|1 tsp;curry leaves|1 sprig;salt|1 tsp;oil|for frying', 'Knead flour with salt and water into a stiff dough.~Roll small rounds and deep fry until puffed.~Temper mustard, curry leaves, chilli and onion; add turmeric, mashed potato and water to a loose masala.~Serve hot with the pooris.', ''],
+    ['Pidi Kozhukattai', 'tiffin,snack', 'raw rice flour|1 cup;grated coconut|¼ cup;chana dal|1 tbsp;mustard seeds|½ tsp;urad dal|1 tsp;dry red chilli|2;curry leaves|1 sprig;salt|½ tsp;oil|1 tbsp', 'Boil water with salt and oil; stir in rice flour into a dough.~Shape small oval pieces pressing with your fingers.~Steam 10 minutes.~Temper mustard, dals, chilli, curry leaves, coconut and toss the steamed pieces.', 'Often made for Vinayagar Chaturthi.'],
+    ['Kara Kozhukattai', 'tiffin,snack', 'raw rice flour|1 cup;grated coconut|½ cup;mustard seeds|1 tsp;urad dal|1 tsp;chana dal|1 tbsp;green chilli|2;ginger|1 tsp;curry leaves|1 sprig;salt|1 tsp;oil|2 tbsp', 'Temper mustard, dals, chilli, ginger, curry leaves; add coconut and 2 cups water with salt.~When boiling, stir in the rice flour into a thick dough; cool slightly.~Shape into small balls or dumplings and steam 10–12 minutes.', ''],
+    ['Lemon Sevai', 'tiffin,breakfast', 'sevai (rice noodles)|2 cups;lemon|1;mustard seeds|1 tsp;chana dal|1 tbsp;peanuts|2 tbsp;green chilli|2;curry leaves|1 sprig;turmeric|¼ tsp;salt|½ tsp;oil|2 tbsp', 'Temper mustard, chana dal, peanuts, chilli, curry leaves in oil.~Add turmeric and salt.~Add sevai and lemon juice; toss gently.', ''],
+    ['Coconut Sevai', 'tiffin,breakfast', 'sevai (rice noodles)|2 cups;grated coconut|½ cup;mustard seeds|1 tsp;urad dal|1 tsp;cashew nuts|8;dry red chilli|2;curry leaves|1 sprig;salt|½ tsp;oil|2 tbsp', 'Temper mustard, urad dal, cashews, chilli, curry leaves.~Add coconut and sauté for a minute.~Add sevai and salt; mix gently.', ''],
+    ['Rava Idli', 'tiffin,breakfast', 'rava (semolina)|1 cup;curd|1 cup;mustard seeds|1 tsp;chana dal|1 tsp;cashew nuts|8;ginger|1 tsp;green chilli|1;curry leaves|1 sprig;baking soda|¼ tsp;ghee|2 tbsp;salt|1 tsp', 'Roast rava in ghee; temper with mustard, dal, cashew, ginger, chilli, curry leaves.~Mix with curd, salt and water to a thick batter; rest 15 minutes.~Add baking soda, pour in idli moulds and steam 12 minutes.', ''],
+    ['Podi Idli', 'tiffin,breakfast', 'idli|8;idli milagai podi|3 tbsp;sesame oil|3 tbsp', 'Cut idlis into pieces.~Heat sesame oil; toss the idlis until lightly crisp.~Sprinkle idli podi and mix well.', 'Great for lunch boxes.'],
+    ['Sambar Idli', 'tiffin,breakfast', 'idli|6;sambar|2 cups;ghee|1 tbsp;onion|1, chopped;coriander leaves|1 tbsp', 'Warm the sambar until hot.~Place hot idlis in a bowl and ladle sambar over to drown them.~Top with ghee, onion and coriander.', ''],
+    ['Kal Dosai', 'tiffin,breakfast', 'dosa batter|3 cups;ghee|2 tbsp;pepper|½ tsp', 'Pour thick, small rounds of batter onto a hot tawa.~Cover and cook on low, flip once with ghee, until soft inside and light brown outside.', 'Famous soft dosa, eaten with sambar or chicken curry.'],
+    ['Kambu Koozh', 'diet,drinks,breakfast', 'pearl millet flour (kambu)|½ cup;buttermilk|1 cup;salt|½ tsp;small onion|2, chopped;green chilli|1;water|3 cups', 'Mix flour with a little water to remove lumps.~Boil remaining water, pour in the paste, and stir until thick and glossy, 10 minutes.~Cool, add buttermilk and salt; serve with onion and chilli.', 'Traditional fermented koozh is left overnight.'],
+    ['Ragi Koozh', 'diet,drinks,breakfast', 'ragi flour|½ cup;water|3 cups;buttermilk|1 cup;salt|½ tsp;small onion|2, chopped', 'Whisk ragi with 1 cup water.~Boil 2 cups water, pour in the ragi slurry and stir until it thickens, about 8 minutes.~Cool, mix in buttermilk, salt and onion.', ''],
+    ['Ragi Kali', 'diet,rice', 'ragi flour|1 cup;water|2½ cups;salt|½ tsp;ghee|1 tsp', 'Boil water with salt and ghee.~Add ragi flour in the centre, cover 2 minutes, then stir hard until smooth.~Shape into balls and serve with kuzhambu or sambar.', ''],
+    ['Kesari (Rava Kesari)', 'sweet,breakfast', 'rava (semolina)|1 cup;sugar|1 cup;ghee|½ cup;water|2 cups;cardamom powder|½ tsp;cashew nuts|10;raisins|1 tbsp;saffron or food colour|a pinch', 'Fry cashews and raisins in ghee; set aside.~Roast rava in ghee until fragrant.~Add boiling water and stir until absorbed.~Add sugar, colour, cardamom and ghee; cook until it leaves the pan.', ''],
+
+    // ----- Rice -----
+    ['Sambar Sadam', 'rice', 'rice|1 cup;toor dal|½ cup;sambar powder|2 tbsp;tamarind|lemon-sized;mixed vegetables|2 cups;turmeric|½ tsp;mustard seeds|1 tsp;curry leaves|1 sprig;ghee|2 tbsp;salt|1½ tsp', 'Pressure cook rice, dal and vegetables together until soft.~Add tamarind water, sambar powder, salt and boil 10 minutes.~Temper mustard and curry leaves in ghee; stir in.~Add water to a porridge-like consistency.', 'Serve with appalam and potato roast.'],
+    ['Curd Rice (Thayir Sadam)', 'rice', 'cooked rice|2 cups;curd|1 cup;milk|½ cup;salt|1 tsp;mustard seeds|1 tsp;urad dal|1 tsp;green chilli|1;ginger|1 tsp;curry leaves|1 sprig;pomegranate or grapes|optional;oil|1 tbsp', 'Mash warm rice well with milk and salt.~Mix in curd.~Temper mustard, urad dal, chilli, ginger, curry leaves and add to the rice.', 'Goes well with mango pickle.'],
+    ['Lemon Rice (Elumichai Sadam)', 'rice', 'cooked rice|2 cups;lemon|1½;mustard seeds|1 tsp;chana dal|1 tbsp;urad dal|1 tsp;peanuts|2 tbsp;green chilli|2;curry leaves|1 sprig;turmeric|½ tsp;asafoetida|a pinch;salt|1 tsp;oil|2 tbsp', 'Temper mustard, dals, peanuts, chilli, curry leaves.~Add turmeric and asafoetida.~Add cooled rice, salt and lemon juice; mix gently.', ''],
+    ['Tamarind Rice (Puliyodharai)', 'rice', 'cooked rice|2 cups;tamarind|lemon-sized;dry red chilli|6;coriander seeds|1 tbsp;sesame seeds|1 tbsp;fenugreek seeds|½ tsp;mustard seeds|1 tsp;chana dal|1 tbsp;peanuts|2 tbsp;curry leaves|1 sprig;turmeric|½ tsp;jaggery|1 tsp;sesame oil|4 tbsp;salt|1 tsp', 'Dry roast chilli, coriander, sesame and fenugreek; grind to powder.~Temper mustard, dal, peanuts, curry leaves in sesame oil; add tamarind extract, salt, turmeric, jaggery and cook thick.~Add the powder; cook till oil separates.~Mix this paste through rice.', 'Tastes better after a few hours.'],
+    ['Coconut Rice (Thengai Sadam)', 'rice', 'cooked rice|2 cups;grated coconut|1 cup;mustard seeds|1 tsp;chana dal|1 tbsp;urad dal|1 tsp;cashew nuts|8;dry red chilli|2;green chilli|1;curry leaves|1 sprig;salt|1 tsp;ghee|1 tbsp;oil|1 tbsp', 'Temper mustard, dals, cashew, chillies and curry leaves in ghee and oil.~Add coconut and sauté 2 minutes.~Mix with rice and salt.', ''],
+    ['Tomato Rice (Thakkali Sadam)', 'rice', 'rice|1 cup;tomato|4, chopped;onion|2;green chilli|2;ginger garlic paste|1 tbsp;chilli powder|1 tsp;turmeric|¼ tsp;cinnamon|1 small stick;cloves|2;bay leaf|1;mint leaves|handful;salt|1 tsp;oil|3 tbsp', 'Sauté whole spices, onion, ginger garlic paste and chilli.~Add tomato and spices; cook to a mash.~Add rice and 1½ cups water with salt and mint.~Cook until done.', ''],
+    ['Vegetable Biryani (Tamil style)', 'rice', 'basmati or seeraga samba rice|2 cups;mixed vegetables|2 cups;onion|2, sliced;tomato|2;curd|½ cup;ginger garlic paste|2 tbsp;mint leaves|1 cup;coriander leaves|1 cup;biryani masala|2 tbsp;chilli powder|1 tsp;ghee|3 tbsp;oil|3 tbsp;salt|2 tsp', 'Sauté onion in ghee and oil; add ginger garlic paste, mint, coriander.~Add tomato, vegetables, spices, curd and salt; cook 5 minutes.~Add 3½ cups water; when boiling add rice.~Cover, cook on low (dum) until fluffy.', ''],
+    ['Chettinad Chicken Biryani', 'rice,nonveg', 'seeraga samba or basmati rice|2 cups;chicken|750 g;onion|3, sliced;tomato|2;curd|½ cup;ginger garlic paste|2 tbsp;mint leaves|1 cup;chilli powder|2 tsp;coriander powder|1 tbsp;garam masala|1 tsp;whole spices|bay leaf, cinnamon, cardamom, cloves;ghee|3 tbsp;oil|3 tbsp;salt|2 tsp', 'Marinate chicken with curd, spices and salt for 30 minutes.~Fry whole spices and onion golden in ghee and oil; add ginger garlic paste, tomato, mint.~Add chicken; cook until half done.~Add 3½ cups water; when boiling add washed rice.~Seal, cook on low for 20 minutes; rest 10 minutes.', ''],
+    ['Dindigul Thalappakatti Style Mutton Biryani', 'rice,nonveg', 'seeraga samba rice|2 cups;mutton|750 g;shallots|15;curd|1 cup;ginger garlic paste|3 tbsp;green chilli|6;mint leaves|1 cup;coriander leaves|1 cup;pepper|1 tsp;fennel seeds|1 tsp;whole spices|cinnamon, cardamom, cloves, bay leaf;ghee|3 tbsp;oil|¼ cup;salt|2 tsp', 'Heat oil and ghee; fry whole spices and shallots.~Add ginger garlic paste, green chilli, mint, coriander, mutton, curd and salt.~Pressure cook until mutton is tender.~Add water and rice; cook covered on low until done.', 'Pepper and green chilli give its signature heat.'],
+    ['Ambur Style Mutton Biryani', 'rice,nonveg', 'seeraga samba or basmati rice|2 cups;mutton|750 g;onion|3;tomato|3;curd|1 cup;ginger garlic paste|3 tbsp;green chilli|6;dry red chilli paste|2 tbsp;mint leaves|1 cup;whole spices|cinnamon, cardamom, cloves;ghee|3 tbsp;oil|¼ cup;salt|2 tsp;lemon|1', 'Marinate mutton with curd, chilli paste, ginger garlic paste, salt for 1 hour.~Sauté whole spices, onion, chilli, mint; add tomato and mutton; cook until tender.~Add 3½ cups water; add rice when boiling.~Cover and dum cook; finish with lemon juice.', ''],
+    ['Egg Biryani', 'rice,nonveg', 'basmati rice|2 cups;egg|5, boiled;onion|3, sliced;tomato|2;ginger garlic paste|2 tbsp;mint leaves|1 cup;curd|½ cup;biryani masala|2 tbsp;chilli powder|1 tsp;ghee|2 tbsp;oil|3 tbsp;salt|2 tsp', 'Make slits in boiled eggs and fry lightly with chilli and salt.~Sauté onion, ginger garlic paste, mint, tomato, curd and masalas.~Add water and rice; cook until nearly done.~Layer eggs on top; dum for 10 minutes.', ''],
+    ['Kuska (Plain Biryani Rice)', 'rice', 'basmati or seeraga samba rice|2 cups;onion|2, sliced;green chilli|3;ginger garlic paste|1 tbsp;mint leaves|½ cup;whole spices|cinnamon, cardamom, cloves, bay leaf;ghee|2 tbsp;oil|2 tbsp;salt|1½ tsp', 'Fry whole spices and onion in ghee and oil.~Add chilli, ginger garlic paste, mint; sauté.~Add 3½ cups water, salt and rice; cook covered until fluffy.', 'Serve with dalcha or onion raita.'],
+    ['Ghee Rice (Nei Choru)', 'rice', 'seeraga samba or basmati rice|1 cup;ghee|3 tbsp;onion|1, sliced;cashew nuts|8;whole spices|cinnamon, cardamom, cloves;bay leaf|1;salt|1 tsp', 'Fry spices, cashew and onion in ghee.~Add rice and sauté 2 minutes.~Add 2 cups water and salt; cook covered until done.', ''],
+    ['Mint Rice (Pudina Sadam)', 'rice', 'cooked rice|2 cups;mint leaves|1 cup;coriander leaves|¼ cup;green chilli|3;coconut|2 tbsp;ginger|1 tsp;onion|1;whole spices|cinnamon, cloves;salt|1 tsp;oil|2 tbsp', 'Grind mint, coriander, chilli, coconut and ginger to a paste.~Sauté spices and onion in oil, add the paste and salt; cook 3 minutes.~Mix with rice.', ''],
+    ['Curry Leaf Rice (Karuveppilai Sadam)', 'rice', 'cooked rice|2 cups;curry leaves|1 cup;dry red chilli|4;urad dal|1 tbsp;pepper|½ tsp;tamarind|small piece;salt|1 tsp;sesame oil|3 tbsp;mustard seeds|1 tsp', 'Fry curry leaves, chilli, urad dal and pepper in a little oil; grind with tamarind and salt to a coarse powder.~Temper mustard in oil and mix the powder with rice.', ''],
+    ['Ellu Sadam (Sesame Rice)', 'rice', 'cooked rice|2 cups;sesame seeds|3 tbsp;dry red chilli|4;urad dal|1 tbsp;salt|1 tsp;sesame oil|2 tbsp;mustard seeds|1 tsp;curry leaves|1 sprig', 'Dry roast sesame, chilli and urad dal; grind to powder with salt.~Temper mustard and curry leaves in oil.~Mix the powder and tempering into rice.', ''],
+    ['Pulao (Tamil Hotel Style)', 'rice', 'basmati rice|2 cups;mixed vegetables|1½ cups;onion|1;green chilli|2;ginger garlic paste|1 tbsp;mint leaves|½ cup;coconut milk|1 cup;whole spices|cinnamon, cloves, cardamom;ghee|2 tbsp;salt|1½ tsp', 'Sauté whole spices, onion, chilli, ginger garlic paste.~Add vegetables, mint, rice and sauté 2 minutes.~Add coconut milk and water to total 3½ cups; add salt.~Cook covered until done.', ''],
+
+    // ----- Sambar, rasam, kootu, dal -----
+    ['Sambar', 'dal,curry', 'toor dal|1 cup;mixed vegetables|2 cups (drumstick, brinjal, pumpkin);small onion|8;tomato|1;tamarind|lemon-sized;sambar powder|2 tbsp;turmeric|½ tsp;mustard seeds|1 tsp;fenugreek seeds|¼ tsp;dry red chilli|2;curry leaves|1 sprig;asafoetida|¼ tsp;coriander leaves|2 tbsp;oil|2 tbsp;salt|1½ tsp', 'Pressure cook dal with turmeric until mushy.~Boil vegetables, onion and tomato in tamarind water with sambar powder and salt.~Add mashed dal; simmer 10 minutes.~Temper mustard, fenugreek, chilli, curry leaves, asafoetida; pour in. Garnish with coriander.', ''],
+    ['Tiffin Sambar', 'dal,curry', 'moong dal|½ cup;toor dal|¼ cup;small onion|10;tomato|2;sambar powder|1 tbsp;turmeric|¼ tsp;tamarind|small;mustard seeds|1 tsp;curry leaves|1 sprig;oil|2 tbsp;salt|1 tsp', 'Cook dals with turmeric until very soft.~Cook onion and tomato with tamarind water, sambar powder and salt.~Mix in dal, simmer and thin to desired consistency.~Temper mustard and curry leaves.', 'For idli and dosa.'],
+    ['Arachuvitta Sambar', 'dal,curry', 'toor dal|1 cup;brinjal and drumstick|2 cups;small onion|10;tamarind|lemon-sized;grated coconut|¼ cup;dry red chilli|5;coriander seeds|1 tbsp;chana dal|1 tbsp;fenugreek seeds|¼ tsp;turmeric|½ tsp;mustard seeds|1 tsp;curry leaves|1 sprig;oil|2 tbsp;salt|1½ tsp', 'Roast chilli, coriander, chana dal, fenugreek and coconut; grind to a paste.~Cook dal; boil vegetables in tamarind water with salt.~Add the paste and dal; simmer.~Temper mustard and curry leaves; pour on.', 'Freshly ground masala makes this sambar special.'],
+    ['Tomato Rasam', 'dal', 'tomato|3;tamarind|small gooseberry-sized;toor dal (cooked)|¼ cup;rasam powder|1½ tsp;garlic|3 cloves, crushed;pepper|½ tsp;cumin seeds|½ tsp;mustard seeds|1 tsp;dry red chilli|1;curry leaves|1 sprig;coriander leaves|2 tbsp;ghee|1 tbsp;salt|1 tsp', 'Boil crushed tomato with tamarind water, salt, rasam powder and garlic until raw smell goes.~Add cooked dal water and heat to froth; do not boil hard.~Temper mustard, cumin, chilli, curry leaves in ghee; add and garnish with coriander.', ''],
+    ['Pepper Rasam (Milagu Rasam)', 'dal', 'pepper|1 tsp;cumin seeds|1 tsp;garlic|4 cloves;tamarind|small;tomato|1;toor dal water|½ cup;turmeric|¼ tsp;mustard seeds|1 tsp;curry leaves|1 sprig;ghee|1 tbsp;salt|1 tsp', 'Coarsely crush pepper, cumin and garlic.~Boil tamarind water with tomato, turmeric, salt; add the crush and dal water.~Bring to a froth.~Temper mustard and curry leaves in ghee.', 'Soothing during colds.'],
+    ['Lemon Rasam', 'dal', 'toor dal (cooked)|½ cup;lemon|1;green chilli|2;ginger|1 tsp;turmeric|¼ tsp;mustard seeds|1 tsp;curry leaves|1 sprig;coriander leaves|2 tbsp;ghee|1 tbsp;salt|1 tsp', 'Boil diluted dal with turmeric, salt, chilli and ginger for 5 minutes.~Temper mustard and curry leaves in ghee; add.~Turn off heat and squeeze in lemon; add coriander.', 'Add lemon only after turning off the heat.'],
+    ['Poondu Rasam (Garlic Rasam)', 'dal', 'garlic|10 cloves;tomato|2;tamarind|small;rasam powder|1½ tsp;pepper|½ tsp;cumin seeds|½ tsp;toor dal water|½ cup;mustard seeds|1 tsp;curry leaves|1 sprig;ghee|1 tbsp;salt|1 tsp', 'Crush garlic with pepper and cumin.~Boil tamarind, tomato, rasam powder, salt; add crush and dal water.~Temper and pour over.', ''],
+    ['Paruppu Rasam', 'dal', 'toor dal|¼ cup;tomato|1;rasam powder|1 tsp;garlic|3 cloves;cumin seeds|½ tsp;turmeric|¼ tsp;mustard seeds|1 tsp;curry leaves|1 sprig;ghee|1 tbsp;coriander leaves|2 tbsp;salt|1 tsp', 'Cook dal soft; mash with tomato, turmeric, rasam powder and salt; add water.~Boil 5 minutes; temper with mustard, cumin, garlic, curry leaves in ghee.', ''],
+    ['Kollu Rasam (Horse Gram)', 'dal,diet', 'horse gram (kollu)|¼ cup;tomato|1;tamarind|small;pepper|1 tsp;cumin seeds|1 tsp;garlic|4 cloves;turmeric|¼ tsp;mustard seeds|1 tsp;curry leaves|1 sprig;ghee|1 tbsp;salt|1 tsp', 'Pressure cook kollu with 3 cups water; keep the water.~Crush pepper, cumin and garlic; boil with tamarind, tomato, salt, turmeric.~Add kollu water and simmer 5 minutes; temper.', ''],
+    ['Paruppu (Plain Dal)', 'dal', 'toor dal|1 cup;turmeric|½ tsp;small onion|5;garlic|3 cloves;tomato|1;green chilli|2;cumin seeds|½ tsp;salt|1 tsp;ghee|1 tbsp', 'Cook dal with turmeric, onion, tomato, chilli and garlic until soft.~Mash, add salt; temper cumin in ghee and pour over.', 'Eaten with hot rice, ghee and a poriyal.'],
+    ['Keerai Kootu', 'dal,curry', 'spinach or amaranth leaves|2 bunches;moong dal|½ cup;grated coconut|¼ cup;green chilli|2;cumin seeds|½ tsp;garlic|2 cloves;mustard seeds|1 tsp;urad dal|1 tsp;dry red chilli|1;curry leaves|1 sprig;salt|1 tsp;oil|1 tbsp', 'Cook dal until soft.~Cook chopped greens with salt until wilted; add dal.~Grind coconut, chilli, cumin and garlic; stir in.~Temper mustard, urad dal, chilli, curry leaves.', ''],
+    ['Poosanikai Kootu', 'dal,curry', 'white pumpkin|2 cups, cubed;moong dal|½ cup;grated coconut|¼ cup;green chilli|2;cumin seeds|½ tsp;turmeric|¼ tsp;mustard seeds|1 tsp;urad dal|1 tsp;curry leaves|1 sprig;salt|1 tsp;oil|1 tbsp', 'Cook dal soft with turmeric.~Boil pumpkin with salt until tender; add dal.~Grind coconut, chilli and cumin; stir in and simmer 3 minutes.~Temper and pour.', ''],
+    ['Sorakkai Kootu (Bottle Gourd Kootu)', 'dal,curry', 'bottle gourd|2 cups, cubed;chana dal|½ cup;grated coconut|¼ cup;green chilli|2;cumin seeds|½ tsp;turmeric|¼ tsp;mustard seeds|1 tsp;curry leaves|1 sprig;salt|1 tsp;oil|1 tbsp', 'Cook chana dal until soft.~Add gourd, salt, turmeric and cook.~Stir in ground coconut-chilli-cumin paste.~Temper and pour.', ''],
+    ['Mulagootal (Keerai Molagootal)', 'dal,curry', 'amaranth leaves or spinach|2 bunches;moong dal|½ cup;grated coconut|½ cup;cumin seeds|1 tsp;pepper|½ tsp;mustard seeds|1 tsp;dry red chilli|1;curry leaves|1 sprig;salt|1 tsp;coconut oil|1 tbsp', 'Cook dal soft. Steam greens with salt.~Grind coconut with cumin and pepper; mix with dal and greens; simmer briefly.~Temper in coconut oil and add.', ''],
+    ['Murungai Keerai Soup', 'dal,diet', 'drumstick leaves|1 cup;toor dal (cooked)|¼ cup;small onion|5;garlic|3 cloves;pepper|½ tsp;cumin seeds|½ tsp;turmeric|¼ tsp;salt|¾ tsp;ghee|1 tsp', 'Boil leaves with onion, garlic, pepper, cumin, turmeric and salt in 2 cups water.~Add dal and simmer 5 minutes; temper in ghee if desired.', ''],
+
+    // ----- Kuzhambu, gravies, poriyal -----
+    ['Vatha Kuzhambu', 'curry', 'tamarind|lemon-sized;sundakkai (turkey berry) or brinjal|½ cup;small onion|10;garlic|8 cloves;sambar powder|2 tbsp;turmeric|¼ tsp;jaggery|1 tsp;fenugreek seeds|¼ tsp;mustard seeds|1 tsp;curry leaves|1 sprig;sesame oil|4 tbsp;salt|1½ tsp', 'Heat sesame oil; fry mustard, fenugreek, curry leaves, sundakkai, onion and garlic.~Add sambar powder, turmeric.~Add tamarind water and salt; boil until thick and oil floats.~Add jaggery.', 'Keeps for days without refrigeration.'],
+    ['Puli Kuzhambu', 'curry', 'tamarind|lemon-sized;shallots|12;tomato|2;sambar powder|2 tbsp;turmeric|¼ tsp;fenugreek seeds|¼ tsp;mustard seeds|1 tsp;curry leaves|1 sprig;rice flour|1 tsp;sesame oil|3 tbsp;jaggery|1 tsp;salt|1½ tsp', 'Fry mustard, fenugreek, curry leaves, shallots, tomato in sesame oil.~Add spice powders, tamarind water, salt.~Simmer until oil separates.~Thicken with rice flour paste and add jaggery.', ''],
+    ['Mor Kuzhambu', 'curry', 'curd (slightly sour)|1½ cups;ash gourd or okra|1½ cups;grated coconut|½ cup;green chilli|3;cumin seeds|1 tsp;rice flour|1 tsp;turmeric|¼ tsp;mustard seeds|1 tsp;fenugreek seeds|¼ tsp;dry red chilli|2;curry leaves|1 sprig;salt|1 tsp;coconut oil|1 tbsp', 'Grind coconut, chilli, cumin with a little water.~Whisk curd, ground paste, turmeric, salt.~Cook vegetables separately and add; simmer on low without boiling hard.~Temper mustard, fenugreek, chilli, curry leaves in coconut oil.', ''],
+    ['Kara Kuzhambu', 'curry', 'tamarind|lemon-sized;shallots|15;garlic|10 cloves;tomato|1;kuzhambu milagai thool|2 tbsp;turmeric|¼ tsp;mustard seeds|1 tsp;fenugreek seeds|¼ tsp;curry leaves|1 sprig;sesame oil|4 tbsp;jaggery|1 tsp;salt|1½ tsp', 'Temper in sesame oil; fry shallots, garlic.~Add tomato, masala powders; stir.~Add tamarind water and salt; simmer until thick and oil rises.', ''],
+    ['Milagu Kuzhambu (Pepper Kuzhambu)', 'curry', 'pepper|1 tbsp;coriander seeds|1 tbsp;toor dal|1 tbsp;dry red chilli|3;cumin seeds|1 tsp;tamarind|small;shallots|10;curry leaves|1 sprig;mustard seeds|1 tsp;sesame oil|3 tbsp;salt|1 tsp', 'Dry roast pepper, coriander, dal, chilli and cumin; grind with a little water.~Fry mustard, curry leaves, shallots in oil; add tamarind water, paste, salt.~Simmer 10 minutes.', 'Good for digestion.'],
+    ['Ennai Kathirikai (Stuffed Brinjal Curry)', 'curry', 'small brinjal|8;coriander seeds|1 tbsp;dry red chilli|5;grated coconut|2 tbsp;sesame seeds|1 tbsp;chana dal|1 tbsp;peanuts|1 tbsp;tamarind|lemon-sized;onion|1;mustard seeds|1 tsp;curry leaves|1 sprig;turmeric|¼ tsp;jaggery|1 tsp;sesame oil|4 tbsp;salt|1½ tsp', 'Roast chilli, coriander, dal, peanuts, sesame, coconut; grind to a coarse powder.~Slit brinjals and stuff with the masala.~Sauté onion in oil; add brinjals and cook covered.~Add tamarind water, remaining masala, salt; simmer until thick.', ''],
+    ['Kathirikai Rasavangi', 'curry', 'brinjal|250 g;toor dal|½ cup;tamarind|small;rasavangi powder|2 tbsp;turmeric|¼ tsp;mustard seeds|1 tsp;curry leaves|1 sprig;oil|1 tbsp;salt|1 tsp', 'Cook brinjal and dal until soft.~Boil tamarind water with powder, salt; add cooked brinjal-dal.~Simmer and temper.', ''],
+    ['Pavakkai Pitlai', 'curry', 'bitter gourd|2;toor dal|½ cup;tamarind|small;grated coconut|¼ cup;dry red chilli|4;coriander seeds|1 tbsp;chana dal|1 tbsp;mustard seeds|1 tsp;curry leaves|1 sprig;turmeric|¼ tsp;salt|1 tsp;oil|2 tbsp', 'Roast chilli, coriander, chana dal and coconut; grind.~Cook toor dal. Boil bitter gourd in tamarind water with salt.~Add dal and the paste; simmer; temper.', ''],
+    ['Mochai Kottai Kuzhambu', 'curry', 'fresh field beans (mochai)|1 cup;tamarind|lemon-sized;onion|1;tomato|1;sambar powder|2 tbsp;grated coconut|2 tbsp;mustard seeds|1 tsp;curry leaves|1 sprig;oil|2 tbsp;salt|1 tsp', 'Sauté onion, tomato in tempered mustard and curry leaves.~Add beans, sambar powder, tamarind water and salt; cook until tender.~Add ground coconut paste, simmer.', ''],
+    ['Poondu Kuzhambu', 'curry', 'garlic|20 cloves;tamarind|lemon-sized;sambar powder|2 tbsp;turmeric|¼ tsp;fenugreek seeds|¼ tsp;mustard seeds|1 tsp;curry leaves|1 sprig;sesame oil|4 tbsp;jaggery|1 tsp;salt|1½ tsp', 'Fry mustard, fenugreek, curry leaves and peeled garlic in sesame oil.~Add powders, tamarind water and salt.~Simmer until thick, add jaggery.', ''],
+    ['Thengai Paal Kuzhambu', 'curry', 'mixed vegetables|2 cups;coconut milk|1½ cups;green chilli|3;ginger|1 tsp;fennel seeds|1 tsp;onion|1;cinnamon|1 small stick;cardamom|2;salt|1 tsp;coconut oil|1 tbsp', 'Sauté whole spices, onion, chilli, ginger in coconut oil.~Add vegetables, salt and a little water; cook.~Pour in coconut milk and warm gently without boiling.', ''],
+    ['Avial', 'curry', 'mixed vegetables (yam, raw banana, drumstick, carrot, beans)|3 cups;grated coconut|1 cup;green chilli|3;cumin seeds|1 tsp;curd|½ cup;turmeric|¼ tsp;curry leaves|1 sprig;coconut oil|2 tbsp;salt|1 tsp', 'Cook vegetables with salt, turmeric and a little water until just tender.~Grind coconut, chilli, cumin coarsely; add to vegetables.~Stir in curd; warm through.~Finish with raw coconut oil and curry leaves.', ''],
+    ['Chettinad Vegetable Kurma', 'curry', 'mixed vegetables|3 cups;onion|2;tomato|2;grated coconut|½ cup;fennel seeds|1 tsp;poppy seeds|1 tbsp;cashew nuts|6;green chilli|3;ginger garlic paste|1 tbsp;whole spices|cinnamon, cloves, cardamom;turmeric|¼ tsp;chilli powder|1 tsp;oil|3 tbsp;salt|1 tsp', 'Grind coconut, fennel, poppy seeds, cashew and chilli to a paste.~Sauté whole spices, onion, ginger garlic paste, tomato, powders.~Add vegetables and water; cook.~Stir in the paste; simmer 8–10 minutes.', 'Great with parotta, idiyappam, chapati.'],
+    ['Hotel Style Veg Salna', 'curry', 'onion|2;tomato|2;grated coconut|½ cup;fennel seeds|1 tsp;poppy seeds|1 tbsp;ginger garlic paste|1 tbsp;green chilli|3;chilli powder|1 tsp;coriander powder|1 tbsp;whole spices|cinnamon, cloves, cardamom;mint leaves|¼ cup;oil|3 tbsp;salt|1 tsp', 'Grind coconut, fennel, poppy seeds into a paste.~Sauté spices, onion, ginger garlic, tomato, mint and powders.~Add paste, 2 cups water, salt; simmer 15 minutes.', 'For parotta.'],
+    ['Potato Masala (for dosa)', 'curry,tiffin', 'potato|3, boiled;onion|2, sliced;green chilli|2;ginger|1 tsp;turmeric|½ tsp;mustard seeds|1 tsp;chana dal|1 tsp;curry leaves|1 sprig;coriander leaves|2 tbsp;salt|1 tsp;oil|2 tbsp', 'Temper mustard, chana dal, curry leaves.~Add onion, chilli, ginger; cook till soft; add turmeric.~Add mashed potato, salt and a splash of water; mix.', ''],
+    ['Urulaikizhangu Roast (Potato Roast)', 'curry', 'potato|4, cubed;onion|1;chilli powder|1½ tsp;coriander powder|1 tsp;turmeric|¼ tsp;mustard seeds|1 tsp;urad dal|1 tsp;curry leaves|1 sprig;salt|1 tsp;oil|3 tbsp', 'Boil potatoes until just tender.~Temper mustard, urad dal and curry leaves; add onion.~Add powders and salt; add potato and roast until crisp.', ''],
+    ['Vazhakkai Fry (Raw Banana Fry)', 'curry', 'raw banana|2;chilli powder|1 tsp;turmeric|¼ tsp;coriander powder|½ tsp;rice flour|1 tsp;mustard seeds|1 tsp;curry leaves|1 sprig;salt|1 tsp;oil|3 tbsp', 'Peel and slice banana; boil lightly.~Toss with powders, salt and rice flour.~Fry in oil with mustard and curry leaves until crisp.', ''],
+    ['Beans Poriyal', 'curry', 'green beans|250 g;grated coconut|¼ cup;mustard seeds|1 tsp;urad dal|1 tsp;dry red chilli|1;onion|1;curry leaves|1 sprig;salt|1 tsp;oil|1 tbsp', 'Temper mustard, urad dal, chilli, curry leaves; add onion.~Add chopped beans, salt, sprinkle water; cook covered until tender.~Mix in coconut.', ''],
+    ['Cabbage Poriyal', 'curry', 'cabbage|3 cups, chopped;moong dal|1 tbsp;grated coconut|¼ cup;green chilli|2;mustard seeds|1 tsp;urad dal|1 tsp;curry leaves|1 sprig;turmeric|¼ tsp;salt|1 tsp;oil|1 tbsp', 'Temper mustard, dals, chilli, curry leaves.~Add cabbage, turmeric, salt; cook covered until soft.~Add coconut.', ''],
+    ['Carrot Poriyal', 'curry', 'carrot|3, grated;grated coconut|¼ cup;green chilli|2;mustard seeds|1 tsp;urad dal|1 tsp;curry leaves|1 sprig;salt|¾ tsp;oil|1 tbsp', 'Temper mustard, urad dal, chilli, curry leaves.~Add carrot and salt; cook 4–5 minutes.~Mix in coconut.', ''],
+    ['Vendakkai Poriyal (Okra Fry)', 'curry', 'okra|250 g;onion|1;chilli powder|1 tsp;turmeric|¼ tsp;mustard seeds|1 tsp;curry leaves|1 sprig;salt|¾ tsp;oil|3 tbsp', 'Dry the okra well and cut in rounds.~Fry with mustard and curry leaves until non-sticky.~Add onion, powders, salt; cook until crisp.', ''],
+    ['Kothavarangai Poriyal (Cluster Beans)', 'curry', 'cluster beans|250 g;moong dal|2 tbsp;grated coconut|¼ cup;green chilli|2;mustard seeds|1 tsp;urad dal|1 tsp;curry leaves|1 sprig;salt|1 tsp;oil|1 tbsp', 'Boil moong dal until just cooked.~Temper mustard, urad dal, chilli, curry leaves; add beans and cook.~Add dal, coconut, salt.', ''],
+    ['Vazhaipoo Poriyal (Banana Flower)', 'curry', 'banana flower|1 cup, chopped;moong dal|3 tbsp;grated coconut|¼ cup;green chilli|2;mustard seeds|1 tsp;urad dal|1 tsp;curry leaves|1 sprig;turmeric|¼ tsp;salt|1 tsp;oil|1 tbsp', 'Cook moong dal until al dente.~Steam the cleaned banana flower with turmeric and salt.~Temper, add flower, dal and coconut.', ''],
+    ['Kovakkai Fry (Ivy Gourd)', 'curry', 'kovakkai (tindora)|250 g;chilli powder|1 tsp;turmeric|¼ tsp;coriander powder|½ tsp;mustard seeds|1 tsp;curry leaves|1 sprig;salt|1 tsp;oil|3 tbsp', 'Slice kovakkai thin.~Fry with mustard and curry leaves until browned.~Add powders and salt; roast until crisp.', ''],
+    ['Senai Kizhangu Roast (Yam Roast)', 'curry', 'yam|250 g;chilli powder|1½ tsp;turmeric|¼ tsp;coriander powder|1 tsp;mustard seeds|1 tsp;curry leaves|1 sprig;lemon juice|1 tsp;salt|1 tsp;oil|3 tbsp', 'Boil cubed yam until just tender.~Toss with spices and salt.~Roast in oil with mustard and curry leaves until crisp; squeeze lemon.', ''],
+    ['Keerai Masiyal', 'curry,diet', 'spinach or keerai|2 bunches;moong dal|¼ cup;garlic|3 cloves;green chilli|2;cumin seeds|½ tsp;mustard seeds|1 tsp;dry red chilli|1;salt|1 tsp;ghee|1 tsp', 'Cook greens with dal, garlic, chilli and salt until soft.~Mash coarsely.~Temper mustard, cumin, chilli in ghee and add.', ''],
+    ['Pirandai Thuvaiyal', 'chutney', 'pirandai (veldt grape)|1 cup, chopped;dry red chilli|4;urad dal|1 tbsp;garlic|3 cloves;tamarind|small;salt|¾ tsp;sesame oil|2 tbsp', 'Fry pirandai in oil until the raw smell goes (wear gloves when cutting).~Fry dal and chilli; grind everything with tamarind, garlic, salt.', 'Good for digestion.'],
+    ['Thakkali Thokku (Tomato Thokku)', 'chutney', 'tomato|6, chopped;chilli powder|2 tbsp;turmeric|¼ tsp;fenugreek powder|¼ tsp;asafoetida|¼ tsp;mustard seeds|1 tsp;garlic|10 cloves;salt|1½ tsp;sesame oil|¼ cup', 'Heat oil; fry mustard, garlic, asafoetida.~Add tomato, salt; cook until mushy.~Add powders; cook, stirring, until thick and oil leaves.', 'Pairs with curd rice and idli.'],
+    ['Kathirikai Kara Curry (Brinjal Curry)', 'curry', 'brinjal|250 g;onion|1;tomato|1;chilli powder|1½ tsp;coriander powder|1 tsp;turmeric|¼ tsp;mustard seeds|1 tsp;curry leaves|1 sprig;salt|1 tsp;oil|3 tbsp', 'Temper mustard and curry leaves; sauté onion and tomato.~Add powders, brinjal and salt.~Cook covered until soft and the oil separates.', ''],
+    ['Urulai Podimas', 'curry', 'potato|3, boiled;onion|1;green chilli|2;turmeric|¼ tsp;mustard seeds|1 tsp;urad dal|1 tsp;chana dal|1 tsp;curry leaves|1 sprig;lemon|½;salt|1 tsp;oil|2 tbsp', 'Temper mustard, dals, curry leaves; add onion and chilli.~Add turmeric, mashed potato and salt; mix.~Squeeze in lemon.', ''],
+
+    // ----- Non-veg -----
+    ['Chettinad Chicken Curry', 'nonveg,curry', 'chicken|750 g;onion|3;tomato|2;grated coconut|¼ cup;fennel seeds|1 tsp;poppy seeds|1 tbsp;pepper|1 tsp;coriander seeds|1 tbsp;dry red chilli|6;cinnamon|1 small stick;cloves|3;cardamom|2;star anise|1;ginger garlic paste|2 tbsp;turmeric|¼ tsp;curry leaves|1 sprig;oil|4 tbsp;salt|1½ tsp', 'Dry roast chilli, coriander, pepper, fennel, poppy seeds, coconut; grind to a paste.~Fry whole spices, curry leaves and onion in oil; add ginger garlic paste and tomato.~Add chicken, turmeric, salt; cook 5 minutes.~Add masala paste and water; simmer until the chicken is tender.', ''],
+    ['Chicken 65', 'nonveg,snack', 'boneless chicken|500 g;chilli powder|1½ tsp;ginger garlic paste|1 tbsp;turmeric|¼ tsp;garam masala|½ tsp;egg|1;corn flour|2 tbsp;rice flour|1 tbsp;curd|1 tbsp;lemon juice|1 tsp;curry leaves|2 sprigs;green chilli|3;salt|1 tsp;oil|for frying', 'Marinate chicken with spices, egg, flours, curd, lemon and salt for 30 minutes.~Deep fry until golden and cooked.~Fry curry leaves and chilli in a little oil; toss chicken in it.', ''],
+    ['Pepper Chicken (Milagu Kozhi)', 'nonveg', 'chicken|500 g;onion|2;pepper (crushed)|1½ tbsp;ginger garlic paste|1 tbsp;fennel seeds|1 tsp;turmeric|¼ tsp;curry leaves|2 sprigs;salt|1 tsp;oil|3 tbsp', 'Marinate chicken with turmeric, salt, ginger garlic.~Fry fennel, curry leaves, onion in oil.~Add chicken, cook covered until tender.~Add crushed pepper and roast dry.', ''],
+    ['Karaikudi Kozhi Varuval', 'nonveg', 'chicken|500 g;shallots|10;dry red chilli|6;coriander seeds|1 tbsp;pepper|1 tsp;fennel seeds|1 tsp;cumin seeds|1 tsp;ginger garlic paste|1 tbsp;turmeric|¼ tsp;curry leaves|2 sprigs;salt|1 tsp;oil|4 tbsp', 'Dry roast and grind chilli, coriander, pepper, fennel, cumin into powder.~Fry shallots, curry leaves and ginger garlic.~Add chicken, turmeric, salt, powder; cook until dry and well coated.', ''],
+    ['Chicken Chukka', 'nonveg', 'chicken|500 g;onion|2;tomato|1;ginger garlic paste|1 tbsp;chilli powder|1½ tsp;coriander powder|1 tbsp;pepper|1 tsp;turmeric|¼ tsp;fennel seeds|1 tsp;curry leaves|1 sprig;salt|1 tsp;oil|3 tbsp', 'Temper fennel and curry leaves; fry onion, ginger garlic paste, tomato.~Add chicken, spices, salt; cook covered until tender.~Roast uncovered till dry and glossy.', ''],
+    ['Nattu Kozhi Kuzhambu (Country Chicken Curry)', 'nonveg,curry', 'country chicken|750 g;shallots|12;tomato|2;grated coconut|¼ cup;fennel seeds|1 tsp;pepper|1 tsp;coriander powder|1 tbsp;chilli powder|2 tsp;ginger garlic paste|1½ tbsp;turmeric|¼ tsp;curry leaves|1 sprig;sesame oil|4 tbsp;salt|1½ tsp', 'Fry fennel, curry leaves, shallots, ginger garlic paste in oil.~Add tomato, chicken, powders and salt; cook covered.~Add ground coconut-pepper paste with water.~Pressure cook until tender; simmer to thicken.', ''],
+    ['Madurai Style Mutton Kuzhambu', 'nonveg,curry', 'mutton|500 g;shallots|15;tomato|2;chilli powder|2 tsp;coriander powder|1 tbsp;turmeric|¼ tsp;fennel seeds|1 tsp;ginger garlic paste|2 tbsp;grated coconut|¼ cup;curry leaves|1 sprig;sesame oil|4 tbsp;salt|1½ tsp', 'Fry fennel, curry leaves, shallots and ginger garlic paste.~Add tomato, mutton, powders and salt; pressure cook with water until tender.~Add ground coconut; simmer 10 minutes.', ''],
+    ['Mutton Chukka Varuval', 'nonveg', 'mutton|500 g;shallots|12;tomato|1;chilli powder|2 tsp;coriander powder|1 tbsp;pepper|1 tsp;fennel seeds|1 tsp;ginger garlic paste|1 tbsp;turmeric|¼ tsp;curry leaves|1 sprig;salt|1 tsp;oil|4 tbsp', 'Pressure cook mutton with ginger garlic, turmeric, salt.~Fry fennel, curry leaves, shallots, tomato; add powders.~Add mutton with stock; roast until dry and dark.', ''],
+    ['Mutton Kola Urundai', 'nonveg,snack', 'minced mutton|250 g;roasted gram dal|2 tbsp;grated coconut|2 tbsp;onion|1;fennel seeds|1 tsp;ginger garlic paste|1 tsp;green chilli|2;chilli powder|1 tsp;curry leaves|1 sprig;egg|1;salt|¾ tsp;oil|for frying', 'Grind gram dal and coconut coarsely.~Mix with mince, onion, spices and egg.~Shape into balls and deep fry until golden.', ''],
+    ['Meen Kuzhambu (Tamil Fish Curry)', 'nonveg,curry', 'fish pieces|500 g;tamarind|lemon-sized;shallots|10;tomato|2;chilli powder|2 tbsp;coriander powder|1 tbsp;turmeric|¼ tsp;fenugreek seeds|¼ tsp;mustard seeds|1 tsp;garlic|6 cloves;curry leaves|1 sprig;sesame oil|4 tbsp;salt|1½ tsp', 'Fry mustard, fenugreek, curry leaves, shallots, garlic; add tomato.~Add powders, tamarind water, salt; boil until oil separates.~Add fish; simmer 8 minutes without stirring much.', 'Tastes best the next day.'],
+    ['Meen Varuval (Fish Fry)', 'nonveg,snack', 'fish slices|500 g;chilli powder|2 tsp;turmeric|¼ tsp;ginger garlic paste|1 tbsp;pepper|½ tsp;lemon juice|1 tsp;rice flour|1 tbsp;salt|1 tsp;oil|for shallow frying', 'Marinate fish with all ingredients for 30 minutes.~Shallow fry on medium heat until crisp, turning once.', ''],
+    ['Nethili Fry (Anchovy Fry)', 'nonveg,snack', 'anchovies (nethili)|250 g;chilli powder|1½ tsp;turmeric|¼ tsp;ginger garlic paste|1 tsp;rice flour|2 tbsp;salt|½ tsp;oil|for frying', 'Clean fish; mix with other ingredients.~Fry in hot oil till crisp.', ''],
+    ['Eral Thokku (Prawn Thokku)', 'nonveg,curry', 'prawns|500 g;onion|3;tomato|2;ginger garlic paste|1 tbsp;chilli powder|2 tsp;coriander powder|1 tbsp;turmeric|¼ tsp;garam masala|½ tsp;curry leaves|1 sprig;salt|1 tsp;oil|4 tbsp', 'Fry onion, ginger garlic paste, tomato in oil.~Add powders and salt; cook till oil separates.~Add prawns; cook until the masala is thick and dry.', ''],
+    ['Nandu Masala (Crab Masala)', 'nonveg,curry', 'crab|500 g;onion|2;tomato|2;grated coconut|¼ cup;fennel seeds|1 tsp;pepper|1 tsp;ginger garlic paste|1 tbsp;chilli powder|2 tsp;turmeric|¼ tsp;curry leaves|1 sprig;salt|1 tsp;oil|3 tbsp', 'Fry fennel, curry leaves, onion, ginger garlic, tomato.~Add spices, crab, salt and water; cook covered.~Add ground coconut-pepper paste; simmer until thick.', ''],
+    ['Muttai Kuzhambu (Egg Curry)', 'nonveg,curry', 'egg|4, boiled;onion|2;tomato|2;tamarind|small;chilli powder|1½ tsp;coriander powder|1 tbsp;turmeric|¼ tsp;fennel seeds|1 tsp;curry leaves|1 sprig;oil|3 tbsp;salt|1 tsp', 'Fry fennel, curry leaves, onion, tomato.~Add powders, tamarind water, salt; simmer until thick.~Add halved boiled eggs; simmer 5 minutes.', ''],
+    ['Muttai Podimas (Egg Bhurji)', 'nonveg,breakfast', 'egg|4;onion|1;tomato|1;green chilli|2;turmeric|¼ tsp;pepper|½ tsp;curry leaves|1 sprig;coriander leaves|1 tbsp;salt|½ tsp;oil|1 tbsp', 'Sauté onion, chilli, curry leaves, tomato.~Add turmeric, salt; pour in beaten eggs.~Scramble until dry; sprinkle pepper and coriander.', ''],
+    ['Muttai Kalakki', 'nonveg,breakfast', 'egg|3;onion|1;tomato|1;green chilli|1;pepper|½ tsp;turmeric|a pinch;salt|½ tsp;curry leaves|1 sprig;coriander leaves|1 tbsp;oil|1 tbsp', 'Fry onion, chilli, curry leaves and tomato; add pepper and salt.~Crack in eggs, stir lightly, cook until half-set and soft.~Garnish with coriander.', 'Soft and runny, street-style.'],
+    ['Egg Dosa', 'tiffin,nonveg', 'dosa batter|2 cups;egg|2;pepper|½ tsp;onion|2 tbsp, chopped;salt|a pinch;oil|1 tbsp', 'Pour a dosa on a hot tawa.~Spread beaten egg with salt and pepper over it; sprinkle onion.~Flip, cook and fold.', ''],
+    ['Chicken Soup (Kozhi Rasam)', 'nonveg,dal', 'chicken with bones|250 g;pepper|1 tsp;cumin seeds|1 tsp;garlic|5 cloves;ginger|1 tbsp;turmeric|¼ tsp;small onion|6;coriander leaves|2 tbsp;salt|1 tsp', 'Pressure cook everything with 4 cups water for 5 whistles.~Strain; adjust pepper and salt; serve hot.', ''],
+    ['Kari Dosai', 'tiffin,nonveg', 'dosa batter|2 cups;minced mutton|200 g;onion|1;ginger garlic paste|1 tsp;chilli powder|1 tsp;pepper|½ tsp;curry leaves|1 sprig;egg|2;salt|½ tsp;oil|3 tbsp', 'Cook mince with onion, ginger garlic and spices until dry.~Pour a thick dosa; top with egg and the mince.~Cook covered; fold or serve open.', 'A Madurai speciality.'],
+
+    // ----- Snacks -----
+    ['Medu Vada', 'snack,breakfast', 'urad dal|1 cup;green chilli|2;pepper|1 tsp;ginger|1 tsp;curry leaves|1 sprig;onion|2 tbsp, chopped;salt|¾ tsp;oil|for frying', 'Soak dal 2 hours; grind thick and fluffy with minimal water.~Mix in remaining ingredients.~Shape with wet hand, make a hole in the centre; deep fry till golden.', ''],
+    ['Masala Vada (Paruppu Vadai)', 'snack', 'chana dal|1 cup;onion|1, chopped;dry red chilli|3;fennel seeds|1 tsp;ginger|1 tsp;curry leaves|1 sprig;coriander leaves|2 tbsp;salt|¾ tsp;oil|for frying', 'Soak dal 3 hours; grind coarsely with chilli, fennel, ginger.~Mix in onion, curry leaves, coriander, salt.~Flatten into discs and deep fry until crisp.', ''],
+    ['Sambar Vada', 'snack,breakfast', 'medu vada|6;sambar|2 cups;onion|2 tbsp, chopped;coriander leaves|1 tbsp', 'Soak hot vadas in warm sambar 5 minutes.~Top with onion and coriander.', ''],
+    ['Thayir Vada (Curd Vada)', 'snack', 'medu vada|6;curd|2 cups;salt|½ tsp;boondi|2 tbsp;coriander leaves|1 tbsp;chilli powder|¼ tsp', 'Soak vadas in warm salted water 2 minutes; press out water.~Place in whipped salted curd.~Top with boondi, chilli powder and coriander.', ''],
+    ['Murukku', 'snack', 'rice flour|2 cups;urad dal flour|¼ cup;butter|2 tbsp;cumin seeds|1 tsp;sesame seeds|1 tsp;salt|1 tsp;oil|for frying', 'Mix flours, butter, cumin, sesame, salt; add water to a soft dough.~Press through a murukku mould straight into hot oil.~Fry on medium heat till the sizzle stops.', ''],
+    ['Thattai', 'snack', 'rice flour|1 cup;urad dal flour|2 tbsp;chana dal (soaked)|2 tbsp;butter|1 tbsp;dry red chilli powder|1 tsp;curry leaves|1 sprig;asafoetida|a pinch;salt|¾ tsp;oil|for frying', 'Mix everything with water into a stiff dough.~Make small discs, press on a plastic sheet.~Deep fry until crisp.', ''],
+    ['Seedai (Uppu Seedai)', 'snack', 'rice flour|2 cups;urad dal flour|¼ cup;butter|2 tbsp;cumin seeds|1 tsp;grated coconut|2 tbsp;salt|1 tsp;oil|for frying', 'Mix flours, butter, cumin, coconut and salt; make a firm dough with water.~Roll small balls; prick lightly.~Fry on low heat until crisp.', ''],
+    ['Ribbon Pakoda', 'snack', 'rice flour|1½ cups;besan|½ cup;butter|1 tbsp;chilli powder|1 tsp;asafoetida|¼ tsp;salt|1 tsp;oil|for frying', 'Mix everything with water into a soft dough.~Press through the ribbon plate into hot oil.~Fry till crisp and drain.', ''],
+    ['Thenkuzhal Murukku', 'snack', 'rice flour|2 cups;urad dal flour|½ cup;butter|2 tbsp;cumin seeds|1 tsp;salt|1 tsp;oil|for frying', 'Knead a soft dough from all ingredients.~Press through the single-hole plate into hot oil.~Fry on medium heat.', ''],
+    ['Kara Sev', 'snack', 'besan|1 cup;rice flour|2 tbsp;chilli powder|1 tsp;pepper|½ tsp;asafoetida|¼ tsp;salt|¾ tsp;oil|for frying', 'Mix besan, flour, spices, 1 tbsp hot oil; add water to a thick dough.~Press through sev plate into hot oil; fry until crisp.', ''],
+    ['Madras Mixture', 'snack', 'kara sev|1 cup;boondi|1 cup;ribbon pakoda|1 cup;roasted peanuts|½ cup;poha (thin)|1 cup, fried;fried gram|½ cup;curry leaves|2 sprigs;chilli powder|1 tsp;salt|½ tsp', 'Mix all the fried items.~Fry curry leaves; toss everything with chilli powder and salt.', ''],
+    ['Molagai Bajji', 'snack', 'bajji chillies|6;besan|1 cup;rice flour|2 tbsp;chilli powder|½ tsp;ajwain|½ tsp;baking soda|a pinch;salt|¾ tsp;oil|for frying', 'Slit chillies lengthwise.~Make a thick batter from the other ingredients.~Dip and fry till golden.', ''],
+    ['Vazhakkai Bajji', 'snack', 'raw banana|2;besan|1 cup;rice flour|2 tbsp;chilli powder|1 tsp;asafoetida|¼ tsp;salt|¾ tsp;oil|for frying', 'Slice banana thin.~Make a smooth batter.~Dip slices and fry till crisp.', ''],
+    ['Onion Pakoda', 'snack', 'onion|3, sliced;besan|½ cup;rice flour|2 tbsp;green chilli|2;ginger|1 tsp;curry leaves|1 sprig;salt|¾ tsp;oil|for frying', 'Mix onion with salt and rest 10 minutes.~Add remaining ingredients with a few drops of water.~Drop in bunches into hot oil; fry till crisp.', ''],
+    ['Bonda (Urad Dal Bonda)', 'snack', 'urad dal|1 cup;green chilli|2;pepper|1 tsp;ginger|1 tsp;curry leaves|1 sprig;salt|¾ tsp;oil|for frying', 'Soak and grind dal to a fluffy batter.~Mix in the other ingredients.~Drop spoonfuls into hot oil and fry golden.', 'Serve with coconut chutney.'],
+    ['Potato Bonda', 'snack', 'potato|3, boiled;onion|1;ginger|1 tsp;green chilli|2;turmeric|¼ tsp;besan|1 cup;rice flour|2 tbsp;salt|1 tsp;oil|for frying', 'Prepare a masala with onion, ginger, chilli, turmeric and mashed potato.~Make balls.~Dip in besan-rice flour batter and fry.', ''],
+    ['Sundal (Kondakadalai)', 'snack,diet', 'chickpeas|1 cup;grated coconut|¼ cup;green chilli|2;mustard seeds|1 tsp;urad dal|1 tsp;curry leaves|1 sprig;salt|1 tsp;oil|1 tbsp', 'Soak chickpeas overnight; pressure cook with salt.~Temper mustard, urad dal, chilli, curry leaves; add chickpeas and coconut; toss.', 'Navaratri classic.'],
+    ['Peanut Sundal', 'snack,diet', 'raw peanuts|1 cup;grated coconut|2 tbsp;green chilli|1;mustard seeds|1 tsp;curry leaves|1 sprig;salt|½ tsp;oil|1 tsp', 'Boil peanuts with salt until tender.~Temper mustard, chilli, curry leaves; toss with peanuts and coconut.', ''],
+    ['Sprouts Sundal', 'snack,diet', 'green gram sprouts|1½ cups;onion|1, chopped;tomato|1;grated coconut|2 tbsp;green chilli|1;mustard seeds|1 tsp;curry leaves|1 sprig;lemon juice|1 tsp;salt|½ tsp;oil|1 tsp', 'Steam the sprouts 5 minutes.~Temper mustard, chilli, curry leaves; toss with sprouts, onion, tomato, coconut, salt.~Finish with lemon.', ''],
+    ['Ulundhu Kozhukattai (Kara Kozhukattai variation)', 'snack', 'idli batter|2 cups;onion|1;green chilli|2;curry leaves|1 sprig;coconut pieces|2 tbsp;mustard seeds|1 tsp;oil|2 tsp', 'Temper mustard, onion, chilli, curry leaves; stir into batter.~Shape small balls or spoon into oiled idli plates.~Steam 12 minutes.', ''],
+    ['Ola Pakoda', 'snack', 'besan|1 cup;rice flour|2 tbsp;onion|1, sliced;green chilli|2;curry leaves|1 sprig;ghee|1 tbsp;chilli powder|1 tsp;salt|¾ tsp;oil|for frying', 'Rub ghee into flours and spices; mix with onion.~Sprinkle water to bind loosely.~Press into thin strands into hot oil; fry till crisp.', ''],
+    ['Verkadalai Urundai (Peanut Jaggery Balls)', 'sweet,snack', 'roasted peanuts|1 cup;jaggery|¾ cup;cardamom powder|¼ tsp;ghee|1 tsp;water|3 tbsp', 'Boil jaggery with water to a soft ball stage; strain.~Add peanuts and cardamom.~Shape into balls while warm.', ''],
+
+    // ----- Sweets -----
+    ['Sakkarai Pongal (Sweet Pongal)', 'sweet,rice', 'raw rice|½ cup;moong dal|¼ cup;jaggery|1 cup;ghee|4 tbsp;milk|½ cup;cardamom powder|½ tsp;cashew nuts|10;raisins|1 tbsp;edible camphor|a tiny pinch', 'Roast moong dal; cook with rice and milk until very soft.~Melt jaggery with a little water; strain and add to the rice.~Cook until thick; add ghee, cardamom.~Fry cashews and raisins in ghee; mix in.', ''],
+    ['Semiya Payasam', 'sweet', 'vermicelli|½ cup;milk|3 cups;sugar|½ cup;ghee|2 tbsp;cardamom powder|½ tsp;cashew nuts|10;raisins|1 tbsp', 'Roast cashew and raisins in ghee; set aside.~Roast vermicelli golden.~Add milk; cook until soft.~Add sugar, cardamom; simmer 5 minutes; stir in nuts.', ''],
+    ['Paal Payasam', 'sweet', 'raw rice|¼ cup;milk|4 cups;sugar|½ cup;ghee|1 tbsp;cardamom powder|½ tsp;cashew nuts|8', 'Boil rice and milk on low heat until very soft, stirring often.~Add sugar and cardamom; simmer until creamy.~Top with ghee-fried cashews.', ''],
+    ['Paruppu Payasam', 'sweet', 'moong dal|½ cup;jaggery|1 cup;coconut milk|1 cup;ghee|2 tbsp;cardamom powder|½ tsp;cashew nuts|8;dry coconut slices|2 tbsp', 'Roast and pressure cook moong dal till mushy.~Add melted, strained jaggery; boil briefly.~Add coconut milk and cardamom; warm without boiling.~Top with ghee-fried cashews and coconut.', ''],
+    ['Javvarisi Payasam (Sago Kheer)', 'sweet', 'sago (javvarisi)|½ cup;milk|3 cups;sugar|½ cup;ghee|1 tbsp;cardamom powder|½ tsp;cashew nuts|8', 'Boil sago in water until translucent.~Add milk; simmer until creamy.~Add sugar, cardamom, ghee-fried nuts.', ''],
+    ['Adhirasam', 'sweet,snack', 'raw rice|2 cups;jaggery|1½ cups;cardamom powder|½ tsp;dry ginger powder|¼ tsp;ghee|1 tbsp;oil|for frying', 'Soak rice, dry in shade and powder fine.~Boil jaggery to soft ball stage; add rice flour, cardamom, ginger and ghee to a dough; rest overnight.~Flatten into discs; deep fry on low heat.~Press to remove excess oil.', ''],
+    ['Mysore Pak', 'sweet', 'besan|1 cup;sugar|2 cups;ghee|1½ cups;water|½ cup', 'Roast besan in a little ghee.~Make a one-string sugar syrup.~Add besan and hot ghee in stages, stirring.~Pour into a greased tray when it froths and cut.', ''],
+    ['Tirunelveli Halwa (Wheat Halwa)', 'sweet', 'broken wheat or wheat milk|1 cup;sugar|2 cups;ghee|1 cup;cardamom powder|½ tsp;cashew nuts|10', 'Soak wheat overnight, grind and extract thick milk.~Cook the milk with sugar, stirring continuously.~Add ghee in portions until glossy and it leaves the pan.~Add cardamom and cashews.', 'Requires patience: 45 minutes of stirring.'],
+    ['Gothumai Halwa (Atta Halwa)', 'sweet', 'wheat flour|1 cup;sugar|1 cup;ghee|½ cup;water|1½ cups;cardamom powder|½ tsp;cashew nuts|10', 'Roast flour in ghee until aromatic.~Boil sugar and water; add to flour, stirring.~Cook until it thickens and ghee separates.', ''],
+    ['Rava Laddu', 'sweet', 'rava (semolina)|1 cup;sugar|¾ cup;ghee|¼ cup;grated coconut|¼ cup;cardamom powder|½ tsp;cashew nuts|10;raisins|1 tbsp;milk|¼ cup', 'Roast rava and coconut in ghee.~Powder sugar; mix with rava, cardamom and nuts.~Add warm milk and ghee; shape into balls.', ''],
+    ['Boondi Laddu', 'sweet', 'besan|1 cup;sugar|1 cup;water|½ cup;ghee|2 tbsp;cardamom powder|½ tsp;cashew nuts|10;food colour|a pinch;oil|for frying', 'Fry boondi using a perforated ladle and a thin batter.~Make one-string sugar syrup; add cardamom.~Mix boondi, nuts and ghee in the syrup; shape into balls while warm.', ''],
+    ['Ellu Urundai (Sesame Laddu)', 'sweet', 'sesame seeds|1 cup;jaggery|¾ cup;cardamom powder|¼ tsp;ghee|1 tsp', 'Dry roast sesame.~Melt jaggery and cook to a soft ball; add sesame and cardamom.~Shape into balls.', ''],
+    ['Pori Urundai (Puffed Rice Balls)', 'sweet,snack', 'puffed rice (pori)|3 cups;jaggery|¾ cup;cardamom powder|¼ tsp;dry ginger powder|¼ tsp;ghee|1 tsp', 'Melt jaggery and boil to a firm ball stage.~Mix over puffed rice with spices.~Shape quickly into balls while hot.', ''],
+    ['Kadalai Mittai (Peanut Brittle)', 'sweet,snack', 'roasted peanuts|1 cup;jaggery|¾ cup;ghee|1 tsp;cardamom powder|¼ tsp', 'Boil jaggery with a little water to hard-crack stage.~Add peanuts and cardamom.~Pour on a greased plate; cut into pieces.', ''],
+    ['Pooranam Kozhukattai (Modak)', 'sweet,snack', 'raw rice flour|1 cup;grated coconut|1 cup;jaggery|¾ cup;cardamom powder|½ tsp;ghee|1 tsp;salt|a pinch', 'Cook coconut with melted jaggery and cardamom until thick (the pooranam).~Make a dough with hot water, ghee, salt and rice flour.~Make cups, fill with pooranam, seal.~Steam 10 minutes.', 'For Vinayagar Chaturthi.'],
+    ['Nei Appam', 'sweet,snack', 'raw rice|1 cup;jaggery|¾ cup;ripe banana|1;grated coconut|2 tbsp;cardamom powder|¼ tsp;ghee|for frying', 'Soak rice 3 hours; grind with banana and melted jaggery to a thick batter.~Add coconut and cardamom.~Pour spoonfuls into hot ghee in the appam pan; fry golden.', ''],
+    ['Karupatti Paniyaram', 'sweet,snack', 'idli rice|1 cup;urad dal|¼ cup;palm jaggery (karupatti)|¾ cup;cardamom powder|¼ tsp;grated coconut|2 tbsp;ghee|for cooking', 'Soak and grind rice and dal; mix with melted palm jaggery and cardamom.~Add coconut.~Cook in a paniyaram pan with ghee until golden.', ''],
+    ['Kavuni Arisi (Black Rice Sweet)', 'sweet', 'kavuni black rice|1 cup;jaggery|¾ cup;grated coconut|¼ cup;ghee|2 tbsp;cardamom powder|½ tsp', 'Soak black rice overnight; pressure cook until soft.~Melt jaggery, strain; cook with rice until thick.~Add ghee, coconut, cardamom.', 'Chettinad specialty.'],
+    ['Thengai Burfi (Coconut Burfi)', 'sweet', 'grated coconut|2 cups;sugar|1 cup;ghee|1 tbsp;cardamom powder|½ tsp;milk|2 tbsp', 'Cook coconut with sugar and milk, stirring, until it leaves the sides.~Add ghee and cardamom.~Pour into a greased plate and cut.', ''],
+    ['Obbattu (Poli, Paruppu Poli)', 'sweet', 'maida|1 cup;chana dal|½ cup;jaggery|¾ cup;grated coconut|¼ cup;cardamom powder|½ tsp;ghee|as needed;turmeric|a pinch', 'Knead soft maida dough with oil, turmeric; rest.~Cook chana dal, mash with jaggery, coconut and cardamom into a filling.~Stuff, flatten and cook on tawa with ghee.', ''],
+    ['Jangiri', 'sweet', 'urad dal|1 cup;sugar|1½ cups;water|¾ cup;rice flour|1 tbsp;cardamom powder|¼ tsp;food colour|a pinch;oil or ghee|for frying', 'Soak and grind dal to a thick smooth batter.~Pipe flower shapes into hot oil and fry.~Soak immediately in warm sugar syrup with cardamom.', ''],
+    ['Badusha', 'sweet', 'maida|1 cup;ghee|¼ cup;curd|2 tbsp;baking soda|a pinch;sugar|1 cup;water|½ cup;cardamom powder|¼ tsp;oil|for frying', 'Knead maida with ghee, curd, soda into a soft dough.~Shape into discs with a dent.~Fry slowly on low heat; soak in sugar syrup.', ''],
+    ['Paal Kova', 'sweet', 'full-fat milk|1 litre;sugar|⅓ cup;ghee|1 tsp;cardamom powder|¼ tsp', 'Boil milk on low heat until it reduces to thick mass, stirring often.~Add sugar and ghee; cook until it leaves the pan.~Add cardamom.', 'Srivilliputhur paalkova style.'],
+    ['Elaneer Payasam (Tender Coconut Payasam)', 'sweet,drinks', 'tender coconut flesh|1 cup;tender coconut water|½ cup;milk|2 cups;condensed milk|¼ cup;cardamom powder|¼ tsp', 'Blend half of the flesh with coconut water.~Mix with chilled milk and condensed milk.~Add remaining chopped flesh and cardamom; serve cold.', ''],
+
+    // ----- Chutneys, podi, pickles -----
+    ['Coconut Chutney', 'chutney', 'grated coconut|1 cup;roasted gram (pottukadalai)|2 tbsp;green chilli|2;ginger|½ tsp;salt|½ tsp;mustard seeds|½ tsp;urad dal|½ tsp;dry red chilli|1;curry leaves|1 sprig;oil|1 tsp', 'Grind coconut, gram, chilli, ginger and salt with water.~Temper mustard, urad dal, chilli and curry leaves; pour on top.', ''],
+    ['Tomato Chutney', 'chutney', 'tomato|4;onion|1;dry red chilli|4;garlic|3 cloves;urad dal|1 tsp;tamarind|a little;salt|¾ tsp;mustard seeds|½ tsp;curry leaves|1 sprig;sesame oil|2 tbsp', 'Sauté urad dal, chilli, garlic, onion, then tomato until mushy.~Grind with tamarind and salt.~Temper mustard and curry leaves; add.', ''],
+    ['Vengaya Chutney (Onion Chutney)', 'chutney', 'small onion|15;dry red chilli|5;urad dal|1 tsp;tamarind|a little;salt|¾ tsp;mustard seeds|½ tsp;curry leaves|1 sprig;sesame oil|2 tbsp', 'Fry dal, chilli, and onion in oil till soft.~Grind with tamarind and salt.~Temper mustard and curry leaves.', ''],
+    ['Pudina Chutney (Mint Chutney)', 'chutney', 'mint leaves|1 cup;coriander leaves|½ cup;green chilli|3;grated coconut|¼ cup;roasted gram|1 tbsp;ginger|½ tsp;lemon juice|1 tsp;salt|½ tsp', 'Grind everything with a little water.~Adjust salt and lemon.', ''],
+    ['Kothamalli Chutney (Coriander Chutney)', 'chutney', 'coriander leaves|1 bunch;grated coconut|¼ cup;green chilli|3;garlic|2 cloves;tamarind|a little;salt|½ tsp;urad dal|1 tsp;oil|1 tsp', 'Fry urad dal, chilli, garlic.~Grind with coriander, coconut, tamarind, salt.', ''],
+    ['Peanut Chutney', 'chutney', 'roasted peanuts|½ cup;dry red chilli|4;garlic|2 cloves;tamarind|small;salt|½ tsp;mustard seeds|½ tsp;curry leaves|1 sprig;oil|1 tsp', 'Grind peanuts, chilli, garlic, tamarind and salt.~Temper mustard and curry leaves and add.', ''],
+    ['Idli Milagai Podi (Gunpowder)', 'chutney', 'urad dal|¼ cup;chana dal|¼ cup;dry red chilli|10;sesame seeds|2 tbsp;asafoetida|½ tsp;salt|1 tsp;curry leaves|1 sprig', 'Dry roast dals, chilli, sesame and curry leaves separately.~Grind to a coarse powder with salt and asafoetida.~Mix with sesame oil to eat.', 'Keeps for weeks in a jar.'],
+    ['Thengai Thogayal', 'chutney', 'grated coconut|1 cup;dry red chilli|4;urad dal|1 tbsp;tamarind|small;asafoetida|¼ tsp;salt|½ tsp;oil|1 tsp', 'Roast chilli and urad dal.~Grind with coconut, tamarind, salt and asafoetida into a thick paste.', ''],
+    ['Paruppu Thuvaiyal (Dal Thuvaiyal)', 'chutney', 'toor dal|¼ cup;urad dal|1 tbsp;dry red chilli|5;grated coconut|¼ cup;tamarind|small;asafoetida|¼ tsp;salt|½ tsp;oil|1 tsp', 'Fry dals and chilli golden.~Grind with coconut, tamarind, salt.', 'Mix with hot rice and ghee.'],
+    ['Inji Thuvaiyal (Ginger Chutney)', 'chutney', 'ginger|3 tbsp, chopped;dry red chilli|4;urad dal|1 tbsp;tamarind|small;jaggery|1 tsp;salt|½ tsp;sesame oil|1 tbsp', 'Fry ginger, urad dal and chilli.~Grind with tamarind, jaggery and salt.', 'Good for digestion.'],
+    ['Karuveppilai Thuvaiyal', 'chutney', 'curry leaves|1 cup;dry red chilli|4;urad dal|1 tbsp;tamarind|small;garlic|2 cloves;salt|½ tsp;oil|1 tsp', 'Fry dal, chilli, then curry leaves.~Grind with tamarind, garlic, salt.', ''],
+    ['Maanga Oorugai (Mango Pickle)', 'chutney', 'raw mango|2, cubed;chilli powder|3 tbsp;mustard powder|1 tbsp;fenugreek powder|1 tsp;turmeric|½ tsp;asafoetida|½ tsp;salt|3 tbsp;sesame oil|½ cup;mustard seeds|1 tsp', 'Mix mango with salt and turmeric; rest overnight.~Heat oil; temper mustard and asafoetida; cool.~Add powders and mango; mix and store in a dry jar.', ''],
+    ['Elumichai Oorugai (Lemon Pickle)', 'chutney', 'lemon|10;chilli powder|3 tbsp;fenugreek powder|1 tsp;turmeric|½ tsp;asafoetida|½ tsp;salt|¼ cup;sesame oil|¼ cup;mustard seeds|1 tsp', 'Steam whole lemons 5 minutes; cut and mix with salt and turmeric; keep a week.~Temper mustard and asafoetida in oil; add powders.~Mix with lemons.', ''],
+    ['Narthangai Oorugai', 'chutney', 'narthangai (citron)|4 cups chopped;chilli powder|3 tbsp;salt|3 tbsp;turmeric|½ tsp;asafoetida|½ tsp;mustard seeds|1 tsp;sesame oil|½ cup', 'Mix citron with salt; sun dry for 3 days.~Temper mustard and asafoetida in oil.~Mix with powders and citron.', ''],
+    ['Poondu Thokku', 'chutney', 'garlic|1 cup peeled;chilli powder|2 tbsp;tamarind|lemon-sized;jaggery|1 tsp;salt|1 tsp;mustard seeds|1 tsp;sesame oil|½ cup', 'Fry garlic in oil till golden.~Add chilli powder, tamarind extract, salt; cook until thick and oil separates.~Add jaggery.', ''],
+
+    // ----- Drinks -----
+    ['Filter Coffee (Kaapi)', 'drinks', 'filter coffee powder|3 tbsp;boiling water|¾ cup;milk|1 cup;sugar|2 tsp', 'Put powder in the filter top, add boiling water, let decoction drip 20 minutes.~Boil milk with sugar.~Pour 2–3 tbsp decoction into milk; pour from height to froth.', ''],
+    ['Sukku Malli Kaapi', 'drinks', 'dry ginger powder|½ tsp;coriander seeds|1 tsp;pepper|4;tulsi leaves|4;palm jaggery|1 tbsp;water|2 cups', 'Crush coriander and pepper; boil with ginger, tulsi and jaggery 8 minutes.~Strain and serve hot.', 'Soothing for colds.'],
+    ['Neer Mor (Spiced Buttermilk)', 'drinks', 'curd|1 cup;water|3 cups;ginger|½ tsp;green chilli|1;curry leaves|few;coriander leaves|1 tbsp;asafoetida|a pinch;salt|¾ tsp', 'Crush ginger, chilli, curry leaves lightly.~Whisk with curd, water, salt, asafoetida.~Strain or serve with the bits.', ''],
+    ['Panakam', 'drinks', 'jaggery|½ cup;water|3 cups;dry ginger powder|½ tsp;cardamom powder|¼ tsp;pepper|¼ tsp;lemon juice|1 tbsp', 'Dissolve jaggery in water; strain.~Add spices and lemon; serve cool.', 'Sri Rama Navami offering.'],
+    ['Nannari Sharbat', 'drinks', 'nannari syrup|3 tbsp;lemon juice|1 tbsp;cold water|1 cup;ice|as needed;chia or sabja seeds|1 tsp', 'Mix syrup, lemon and water.~Add soaked seeds and ice.', ''],
+    ['Jigarthanda', 'drinks,sweet', 'milk|2 cups;nannari syrup|2 tbsp;sugar|3 tbsp;almond gum (badam pisin)|1 tbsp, soaked;vanilla ice cream|2 scoops', 'Boil milk to reduce to ¾; chill with sugar.~Mix in nannari syrup.~Layer gum, milk and ice cream in a glass.', 'Madurai’s signature cooler.'],
+    ['Elumichai Sharbat (Lemonade)', 'drinks', 'lemon|2;sugar|4 tbsp;salt|a pinch;cold water|3 cups;mint leaves|few', 'Dissolve sugar and salt in water.~Add lemon juice; chill with mint.', ''],
+    ['Rose Milk', 'drinks', 'milk|1 cup, cold;rose syrup|2 tbsp;sugar|1 tsp;sabja seeds|1 tsp, soaked', 'Stir syrup into chilled milk with sugar.~Add soaked sabja seeds.', ''],
+    ['Badam Milk', 'drinks', 'milk|2 cups;almonds|10, soaked;sugar|2 tbsp;cardamom powder|¼ tsp;saffron|a pinch', 'Grind peeled almonds with a little milk.~Boil with the rest of the milk and sugar 5 minutes.~Add cardamom and saffron.', ''],
+    ['Ragi Malt', 'drinks,diet,breakfast', 'ragi flour|2 tbsp;water|1 cup;milk|½ cup;jaggery|1 tbsp;cardamom powder|a pinch', 'Mix ragi with cold water; cook, stirring, until thick.~Add milk, jaggery and cardamom.', ''],
+    ['Karupatti Kaapi (Palm Jaggery Coffee)', 'drinks', 'filter coffee decoction|3 tbsp;palm jaggery|1 tbsp;milk|1 cup', 'Heat milk with palm jaggery.~Add decoction and serve hot.', ''],
+
+    // ----- Salads, pachadi, raita -----
+    ['Kosumalli (Moong Dal Salad)', 'salad,diet', 'moong dal|½ cup, soaked;cucumber|1;carrot|1;grated coconut|2 tbsp;green chilli|1;lemon juice|1 tbsp;mustard seeds|½ tsp;curry leaves|1 sprig;salt|½ tsp;coriander leaves|1 tbsp', 'Drain soaked dal.~Mix with grated cucumber, carrot, coconut, chilli, salt, lemon.~Add a quick mustard-curry leaf tempering.', 'Prasadam classic for festivals.'],
+    ['Vengaya Thayir Pachadi (Onion Raita)', 'salad', 'onion|1, chopped;curd|1 cup;green chilli|1;salt|½ tsp;mustard seeds|½ tsp;curry leaves|1 sprig;coriander leaves|1 tbsp;oil|1 tsp', 'Whisk curd with salt.~Mix in onion, chilli, coriander.~Temper mustard and curry leaves; stir in.', 'Goes with biryani.'],
+    ['Vellarikai Pachadi (Cucumber Raita)', 'salad', 'cucumber|1, grated;curd|1 cup;green chilli|1;salt|½ tsp;coriander leaves|1 tbsp;mustard seeds|½ tsp;oil|½ tsp', 'Whisk curd with salt; mix in cucumber and chilli.~Add mustard tempering; garnish.', ''],
+    ['Beetroot Pachadi', 'salad', 'beetroot|1, grated;curd|1 cup;grated coconut|2 tbsp;green chilli|1;mustard seeds|½ tsp;curry leaves|1 sprig;salt|½ tsp;oil|½ tsp', 'Steam beetroot lightly.~Grind coconut and chilli; mix with curd, salt and beetroot.~Temper and add.', ''],
+    ['Maanga Pachadi (Mango Pachadi)', 'salad,sweet', 'raw mango|1;jaggery|2 tbsp;green chilli|2;neem flowers (optional)|1 tsp;turmeric|¼ tsp;mustard seeds|1 tsp;dry red chilli|1;salt|¼ tsp;oil|1 tsp', 'Cook mango pieces with turmeric, salt, chilli, a little water.~Add jaggery; cook until thick.~Temper mustard and chilli.', 'Made for Tamil New Year.'],
+    ['Carrot Kosumalli', 'salad,diet', 'carrot|2, grated;grated coconut|2 tbsp;green chilli|1;lemon juice|1 tbsp;mustard seeds|½ tsp;curry leaves|1 sprig;salt|½ tsp', 'Mix carrot with coconut, chilli, salt and lemon.~Add a quick tempering of mustard and curry leaves.', ''],
+
+    // ----- Other classics -----
+    ['Sabudana Vadai (Javvarisi Vadai)', 'snack', 'sago|1 cup, soaked;boiled potato|1;roasted peanuts|2 tbsp;green chilli|2;cumin seeds|1 tsp;coriander leaves|2 tbsp;salt|¾ tsp;oil|for frying', 'Mix everything.~Shape into patties.~Shallow fry till crisp.', ''],
+    ['Thayir Semiya', 'rice', 'vermicelli|1 cup;curd|1 cup;milk|½ cup;salt|½ tsp;mustard seeds|1 tsp;urad dal|1 tsp;green chilli|1;curry leaves|1 sprig;oil|1 tsp', 'Cook vermicelli and cool.~Mix with curd, milk and salt.~Temper mustard, dal, chilli and curry leaves.', ''],
+    ['Kollu Sadam (Horse Gram Rice)', 'rice,diet', 'cooked rice|2 cups;horse gram (cooked)|½ cup;shallots|5;garlic|3 cloves;dry red chilli|2;cumin seeds|1 tsp;curry leaves|1 sprig;salt|1 tsp;oil|2 tbsp', 'Temper cumin, chilli, curry leaves, shallots and garlic.~Add cooked kollu and salt; mix with rice.', ''],
+    ['Thinai Pongal (Foxtail Millet Pongal)', 'rice,diet,breakfast', 'foxtail millet|1 cup;moong dal|¼ cup;pepper|1 tsp;cumin seeds|1 tsp;ginger|1 tsp;curry leaves|1 sprig;ghee|2 tbsp;salt|1 tsp', 'Pressure cook millet and dal with 3 cups water.~Temper pepper, cumin, ginger, curry leaves in ghee and mix.', ''],
+    ['Samai Upma (Little Millet Upma)', 'diet,breakfast', 'little millet|1 cup;onion|1;carrot|1;green chilli|2;mustard seeds|1 tsp;urad dal|1 tsp;curry leaves|1 sprig;salt|1 tsp;oil|2 tbsp', 'Temper mustard, dal, curry leaves, onion, chilli, carrot.~Add 2 cups water, salt; boil and add millet.~Cover and cook 10 minutes.', ''],
+    ['Vegetable Kanji (Rice Gruel)', 'diet,dal', 'rice|½ cup;moong dal|2 tbsp;carrot|1;beans|4;salt|½ tsp;pepper|¼ tsp;ghee|1 tsp', 'Cook everything in 4 cups water until mushy.~Mash lightly; add ghee and pepper.', ''],
+    ['Thakkali Kuzhambu', 'curry', 'tomato|5;small onion|10;sambar powder|1 tbsp;chilli powder|1 tsp;turmeric|¼ tsp;mustard seeds|1 tsp;fenugreek seeds|¼ tsp;curry leaves|1 sprig;oil|3 tbsp;salt|1 tsp', 'Temper in oil; fry onion and tomato until mushy.~Add powders, salt, 1½ cups water.~Simmer till thick.', 'Quick kuzhambu for rice or idli.'],
+    ['Vendhaya Kuzhambu', 'curry', 'tamarind|lemon-sized;fenugreek seeds|1 tbsp;shallots|10;garlic|6 cloves;sambar powder|2 tbsp;mustard seeds|1 tsp;curry leaves|1 sprig;turmeric|¼ tsp;jaggery|1 tsp;sesame oil|4 tbsp;salt|1½ tsp', 'Fry fenugreek till brown; keep half aside.~Temper mustard, curry leaves, shallots, garlic.~Add powders, tamarind water, salt; simmer till oil rises.~Add jaggery.', ''],
+    ['Kadalai Kurma', 'curry', 'black chickpeas (kondai kadalai)|1 cup;onion|2;tomato|2;grated coconut|½ cup;fennel seeds|1 tsp;green chilli|2;ginger garlic paste|1 tbsp;chilli powder|1 tsp;coriander powder|1 tbsp;curry leaves|1 sprig;oil|2 tbsp;salt|1 tsp', 'Soak and pressure cook chickpeas.~Grind coconut, fennel, chilli.~Sauté onion, ginger garlic, tomato, powders; add chickpeas and paste; simmer.', ''],
+    ['Pattani Kurma (Green Peas Kurma)', 'curry', 'green peas|1½ cups;onion|1;tomato|1;grated coconut|¼ cup;fennel seeds|1 tsp;green chilli|2;ginger garlic paste|1 tsp;chilli powder|1 tsp;salt|1 tsp;oil|2 tbsp', 'Sauté onion, ginger garlic, tomato and chilli powder.~Add peas, salt, water; cook.~Add coconut-fennel paste; simmer.', ''],
+    ['Sundakkai Vathal Kuzhambu', 'curry', 'dried sundakkai (vathal)|2 tbsp;tamarind|lemon-sized;sambar powder|2 tbsp;mustard seeds|1 tsp;fenugreek seeds|¼ tsp;curry leaves|1 sprig;jaggery|1 tsp;sesame oil|4 tbsp;salt|1½ tsp', 'Fry vathal until dark in oil.~Add mustard, fenugreek, curry leaves, sambar powder.~Add tamarind water, salt; boil till oil floats; add jaggery.', ''],
+    ['Arisi Upma', 'tiffin,breakfast', 'rice rava|1 cup;toor dal|2 tbsp;grated coconut|¼ cup;dry red chilli|3;mustard seeds|1 tsp;ginger|1 tsp;curry leaves|1 sprig;salt|1 tsp;oil|3 tbsp', 'Dry roast rava; boil dal separately.~Temper mustard, chilli, ginger, curry leaves; add 2½ cups water, salt.~Add rava gradually; add dal and coconut; steam covered 5 minutes.', ''],
+    ['Vegetable Sagu', 'curry', 'mixed vegetables|2 cups;onion|1;tomato|1;grated coconut|¼ cup;fennel seeds|1 tsp;poppy seeds|1 tbsp;green chilli|3;ginger garlic paste|1 tsp;turmeric|¼ tsp;whole spices|cinnamon, cloves;oil|2 tbsp;salt|1 tsp', 'Grind coconut, fennel, poppy seeds and chilli.~Sauté whole spices, onion, ginger garlic, tomato.~Add vegetables, water, salt; cook; stir in the paste.', 'For poori, dosa.'],
+    ['Idli Upma', 'tiffin,breakfast', 'leftover idli|6;onion|1;green chilli|2;mustard seeds|1 tsp;urad dal|1 tsp;curry leaves|1 sprig;turmeric|¼ tsp;salt|¼ tsp;oil|2 tbsp', 'Crumble idlis.~Temper mustard, dal, curry leaves, onion, chilli, turmeric.~Add idli crumbs and salt; toss until hot.', ''],
+    ['Paruppu Urundai Kuzhambu', 'curry', 'toor dal|½ cup;chana dal|½ cup;dry red chilli|4;fennel seeds|1 tsp;onion|1;tamarind|lemon-sized;sambar powder|1½ tbsp;tomato|1;mustard seeds|1 tsp;curry leaves|1 sprig;oil|3 tbsp;salt|1½ tsp', 'Soak and grind dals with chilli, fennel and salt coarsely; shape into balls and steam.~Boil onion, tomato, sambar powder, tamarind water, salt into a kuzhambu.~Drop in the steamed balls; simmer 5 minutes; temper.', ''],
+  ];
+  const TN_RECIPES = TN_RAW.map((r, i) => ({
+    id: 'tn' + String(i + 1).padStart(3, '0'),
+    name: r[0],
+    cats: r[1].split(','),
+    ing: r[2].split(';').map((x) => { const p = x.split('|'); return [p[0].trim(), (p[1] || '').trim()]; }),
+    steps: r[3].split('~').join('\n'),
+    link: '',
+    notes: r[4] || '',
+  }));
+  // Add any pre-built recipe this notebook has not been offered yet. Remembers what was offered (data.offered),
+  // so a recipe you delete does not come back, and recipes added in future updates appear automatically.
+  function withPrebuilt(d) {
+    const offered = new Set(d.offered || []);
+    const have = new Set(d.recipes.map((r) => r.id));
+    const fresh = TN_RECIPES.filter((r) => !offered.has(r.id));
+    fresh.forEach((r) => { offered.add(r.id); if (!have.has(r.id)) d.recipes.push({ ...r, cats: r.cats.slice(), ing: r.ing.map((i) => i.slice()) }); });
+    d.offered = [...offered];
+    return d;
+  }
+
   /* ---------- recipe categories ---------- */
   const CATS = [
     { id: 'breakfast', label: 'Breakfast' },
@@ -115,7 +367,8 @@
       if (!r || seen.has(r.id)) return false; seen.add(r.id); return true;
     });
     const pantry = Array.isArray(p.pantry) ? [...new Set(p.pantry.filter((x) => typeof x === 'string').map((x) => norm(x.slice(0, 40))).filter(Boolean))] : [];
-    return { recipes, pantry, plan: cleanPlan(p.plan) };
+    const offered = Array.isArray(p.offered) ? [...new Set(p.offered.filter((x) => typeof x === 'string').map((x) => x.slice(0, 40)))].slice(0, 3000) : [];
+    return withPrebuilt({ recipes, pantry, plan: cleanPlan(p.plan), offered });
   }
 
   /* ---------- storage ---------- */
@@ -124,7 +377,7 @@
       const raw = localStorage.getItem(KEY);
       if (raw) { const p = JSON.parse(raw); if (p && Array.isArray(p.recipes)) return cleanData(p); }
     } catch (e) { /* fall through to seed */ }
-    return { recipes: SEED.map((r) => ({ ...r })), pantry: [], plan: cleanPlan(null) };
+    return withPrebuilt({ recipes: SEED.map((r) => ({ ...r })), pantry: [], plan: cleanPlan(null), offered: [] });
   }
   function commit(d) {
     state.data = d;
@@ -233,7 +486,8 @@
     <div class="cats">${tiles}</div>
     <input class="search" id="q" placeholder="Search dish or ingredient" maxlength="40" value="${esc(state.q)}" autocomplete="off" aria-label="Search recipes">
     ${title}
-    <div id="list">${listHtml()}</div>`;
+    <div id="list">${listHtml()}</div>
+    <div id="appbox"></div>`;
   }
 
   function detailView(r) {
@@ -384,10 +638,10 @@
     let r = state.open && state.data.recipes.find((x) => x.id === state.open);
     if (state.open && !r) { clearOpen(); r = null; }
     if (state.tab === 'add' && !state.draft) state.draft = draftFrom(state.editId ? state.data.recipes.find((x) => x.id === state.editId) : null);
-    view.innerHTML = r ? detailView(r) : state.tab === 'find' ? findView() : state.tab === 'plan' ? planView() : state.tab === 'book' ? bookView() : state.tab === 'profile' ? '<h1>Profile</h1><div id="appbox"></div>' : formView();
+    view.innerHTML = r ? detailView(r) : state.tab === 'find' ? findView() : state.tab === 'plan' ? planView() : state.tab === 'book' ? bookView() : formView();
     view.querySelectorAll('.fill').forEach((el) => { el.style.width = el.dataset.w + '%'; });
     document.querySelectorAll('#nav .navI').forEach((b) => b.classList.toggle('on', b.dataset.v === state.tab && !r));
-    if (!r && state.tab === 'profile') updateAppBox();
+    if (!r && state.tab === 'book') updateAppBox();
   }
 
   /* ---------- actions ---------- */
@@ -523,7 +777,7 @@
     local.recipes.forEach((r) => { if (first && seedIds.has(r.id) && !byId.has(r.id)) return; byId.set(r.id, r); });
     const pantry = [...new Set(remote.pantry.concat(local.pantry))];
     const plan = first && remote.plan.result ? remote.plan : local.plan;
-    return { recipes: [...byId.values()], pantry, plan };
+    return { recipes: [...byId.values()], pantry, plan, offered: [...new Set((remote.offered || []).concat(local.offered || []))] };
   }
   function applyRemote(d) {
     state.data = d;
@@ -537,10 +791,10 @@
     meta.dirty = true; saveMeta(); setStatus('pending');
     clearTimeout(sync.timer); sync.timer = setTimeout(syncNow, 1200);
   }
-  async function syncNow(quiet) {
+  async function syncNow() {
     if (!syncOn || !meta.session) return;
     if (sync.busy) { sync.again = true; return; }
-    sync.busy = true; if (quiet !== true) setStatus('syncing');
+    sync.busy = true; setStatus('syncing');
     try {
       const token = await freshToken();
       const uid = meta.session.user.id;
@@ -579,7 +833,7 @@
   function afterSignIn() {
     const uid = meta.session.user.id;
     if (meta.owner && meta.owner !== uid) { // a different person used this device: don't mix notebooks
-      state.data = { recipes: SEED.map((r) => ({ ...r })), pantry: [], plan: cleanPlan(null) };
+      state.data = withPrebuilt({ recipes: SEED.map((r) => ({ ...r })), pantry: [], plan: cleanPlan(null), offered: [] });
       try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
     }
     meta.owner = uid; meta.rev = null; meta.dirty = false; saveMeta();
@@ -651,7 +905,7 @@
     auth.busy = false; renderAuth();
   }
   function openAuth(mode) { auth.open = true; auth.mode = mode || 'in'; auth.err = ''; auth.note = ''; renderAuth(); }
-  function refreshAccount() { if (!state.open && state.tab === 'profile') updateAppBox(); }
+  function refreshAccount() { if (!state.open && state.tab === 'book') updateAppBox(); }
 
   /* links from confirmation / reset emails arrive as #access_token=... */
   async function handleEmailLink() {
@@ -672,8 +926,6 @@
       else if (meta.session) syncNow();
     });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && meta.session) syncNow(); });
-    window.addEventListener('focus', () => syncNow(true));
-    setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine && !sync.busy) syncNow(true); }, 10000);
     window.addEventListener('online', () => { if (meta.session) syncNow(); });
   }
 
@@ -695,78 +947,32 @@
          <div class="row even tight"><button class="btn ghost" data-act="syncNow">Sync now</button><button class="btn ghost" data-act="signOut">Sign out</button></div>`
       : `<h2 class="sec">Account</h2><p class="mu small">Sign in to see the same recipes on your phone, tablet and computer.</p>
          <button class="btn ghost" data-act="signIn">Sign in or create account</button>`;
-    const html = `${account}
-      <h2 class="sec">Export recipes</h2>
-      <p class="mu small">Download all your recipes. For PDF, choose <b>Save as PDF</b> in the print window.</p>
-      <div class="row even tight"><button class="btn ghost" data-act="word">Word</button><button class="btn ghost" data-act="pdf">PDF</button></div>
-      ${install ? `<h2 class="sec">Install</h2>${install}` : ''}`;
-    if (b.innerHTML !== html) b.innerHTML = html;
+    b.innerHTML = `${account}${install ? `<h2 class="sec">Install</h2>${install}` : ''}
+      <h2 class="sec">Backup</h2>
+      <p class="mu small">${meta.session ? 'Your recipes are saved to your account. You can still export a copy now and then.' : 'Your recipes are stored only on this device. Export a copy now and then, or to move to a new phone.'}</p>
+      <div class="row even tight"><button class="btn ghost" data-act="export">Export</button><button class="btn ghost" data-act="import">Import</button></div>`;
   }
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; updateAppBox(); });
   window.addEventListener('appinstalled', () => { deferredPrompt = null; updateAppBox(); toast('Installed'); });
 
-  /* ---------- export: Word and PDF ---------- */
-  function bookLines() {
-    const out = [['Title', 'Kitchen Notebook']];
-    state.data.recipes.forEach((r) => {
-      out.push(['Heading1', r.name]);
-      const cats = (r.cats || []).map(catLabel).filter(Boolean).join(', ');
-      if (cats) out.push(['', cats]);
-      out.push(['Heading2', 'Ingredients']);
-      r.ing.forEach(([n, q]) => out.push(['', '• ' + n + (q ? ': ' + q : '')]));
-      const steps = String(r.steps || '').split('\n').filter((x) => x.trim());
-      if (steps.length) { out.push(['Heading2', 'Method']); steps.forEach((x, i) => out.push(['', (i + 1) + '. ' + x.trim()])); }
-      if (r.notes) out.push(['Heading2', 'Notes'], ['', r.notes]);
-      if (r.link) out.push(['', r.link]);
-    });
-    return out;
-  }
-  function crc32(b) {
-    let c = -1;
-    for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); }
-    return (c ^ -1) >>> 0;
-  }
-  function zip(files) { // uncompressed zip, which is all a .docx needs
-    const enc = new TextEncoder(), parts = [], dir = [];
-    const le = (...f) => new Uint8Array(f.flatMap(([v, n]) => Array.from({ length: n }, (_, i) => (v >>> (8 * i)) & 255)));
-    let off = 0, dirLen = 0;
-    files.forEach(([name, text]) => {
-      const n = enc.encode(name), d = enc.encode(text);
-      const common = [[20, 2], [0x800, 2], [0, 2], [0, 2], [33, 2], [crc32(d), 4], [d.length, 4], [d.length, 4], [n.length, 2], [0, 2]];
-      const head = le([0x04034b50, 4], ...common);
-      const cen = le([0x02014b50, 4], [20, 2], ...common, [0, 2], [0, 2], [0, 2], [0, 4], [off, 4]);
-      parts.push(head, n, d); dir.push(cen, n);
-      off += head.length + n.length + d.length; dirLen += cen.length + n.length;
-    });
-    const end = le([0x06054b50, 4], [0, 2], [0, 2], [files.length, 2], [files.length, 2], [dirLen, 4], [off, 4], [0, 2]);
-    return new Blob([...parts, ...dir, end], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
-  }
-  function exportWord() {
-    const x = (t) => String(t).replace(/[\x00-\x08\x0B-\x1F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-    const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
-    const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-    const rels = (type, target) => `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/${type}" Target="${target}"/></Relationships>`;
-    const style = (id, name, size) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/></w:pPr><w:rPr><w:b/><w:sz w:val="${size}"/></w:rPr></w:style>`;
-    const body = bookLines().map(([s, t]) => `<w:p>${s ? `<w:pPr><w:pStyle w:val="${s}"/></w:pPr>` : ''}<w:r><w:t xml:space="preserve">${x(t)}</w:t></w:r></w:p>`).join('');
-    const type = (part, kind) => `<Override PartName="/word/${part}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${kind}+xml"/>`;
-    const blob = zip([
-      ['[Content_Types].xml', `${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${type('document', 'document.main')}${type('styles', 'styles')}</Types>`],
-      ['_rels/.rels', rels('officeDocument', 'word/document.xml')],
-      ['word/_rels/document.xml.rels', rels('styles', 'styles.xml')],
-      ['word/styles.xml', `${X}<w:styles ${W}>${style('Title', 'Title', 48)}${style('Heading1', 'heading 1', 32)}${style('Heading2', 'heading 2', 24)}</w:styles>`],
-      ['word/document.xml', `${X}<w:document ${W}><w:body>${body}</w:body></w:document>`],
-    ]);
+  function exportData() {
+    const blob = new Blob([JSON.stringify({ app: 'kitchen-notebook', version: 1, ...state.data }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = 'kitchen-notebook.docx';
+    a.href = URL.createObjectURL(blob);
+    a.download = 'kitchen-notebook-backup-' + new Date().toISOString().slice(0, 10) + '.json';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast('Word file downloaded');
+    toast('Backup downloaded');
   }
-  function exportPdf() {
-    const tag = { Title: 'h1', Heading1: 'h2', Heading2: 'h3' };
-    $('#printArea').innerHTML = bookLines().map(([s, t]) => `<${tag[s] || 'p'}>${esc(t)}</${tag[s] || 'p'}>`).join('');
-    window.print();
+  async function importData(file) {
+    try {
+      if (file.size > 2 * 1024 * 1024) throw new Error('too big');
+      const p = JSON.parse(await file.text());
+      if (!p || !Array.isArray(p.recipes)) throw new Error('bad shape');
+      const d = cleanData(p);
+      if (!confirm(`Replace your current recipes and pantry with this backup (${d.recipes.length} recipes)?`)) return;
+      commit(d); render(); toast('Backup restored');
+    } catch (e) { alert('That file is not a valid Kitchen Notebook backup.'); }
   }
 
   /* ---------- toast ---------- */
@@ -804,8 +1010,8 @@
       case 'syncNow': syncNow(); break;
       case 'authMode': auth.mode = v; auth.err = ''; auth.note = ''; renderAuth(); break;
       case 'authSkip': auth.open = false; meta.skipped = true; saveMeta(); renderAuth(); break;
-      case 'word': exportWord(); break;
-      case 'pdf': exportPdf(); break;
+      case 'export': exportData(); break;
+      case 'import': $('#importFile').click(); break;
       case 'planRange': setOpts({ range: v }); break;
       case 'planSlot': toggleSlot(v); break;
       case 'planPantry': setOpts({ pantry: !state.data.plan.opts.pantry }); break;
@@ -830,6 +1036,10 @@
     else if (t.dataset && t.dataset.k && state.draft) state.draft[t.dataset.k] = t.value;
   });
   document.addEventListener('submit', (e) => { if (e.target.id === 'authForm') { e.preventDefault(); submitAuth(); } });
+  $('#importFile').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) importData(f);
+  });
+
   /* ---------- boot ---------- */
   history.replaceState({}, '');
   $('#app').classList.add('boot');
