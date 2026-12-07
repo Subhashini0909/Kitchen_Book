@@ -246,10 +246,13 @@ window.addEventListener('error', (e) => {
     ['Idli Upma', 'tiffin', 'leftover idli|6;onion|1;green chilli|2;mustard seeds|1 tsp;urad dal|1 tsp;curry leaves|1 sprig;turmeric|¼ tsp;salt|¼ tsp;oil|2 tbsp', 'Crumble idlis.~Temper mustard, dal, curry leaves, onion, chilli, turmeric.~Add idli crumbs and salt; toss until hot.', ''],
     ['Paruppu Urundai Kuzhambu', 'curry', 'toor dal|½ cup;chana dal|½ cup;dry red chilli|4;fennel seeds|1 tsp;onion|1;tamarind|lemon-sized;sambar powder|1½ tbsp;tomato|1;mustard seeds|1 tsp;curry leaves|1 sprig;oil|3 tbsp;salt|1½ tsp', 'Soak and grind dals with chilli, fennel and salt coarsely; shape into balls and steam.~Boil onion, tomato, sambar powder, tamarind water, salt into a kuzhambu.~Drop in the steamed balls; simmer 5 minutes; temper.', ''],
   ];
+  // Dishes eaten alongside a main (poriyal, kootu, rasam, kurma, egg fries, raita...)
+  const SIDE_RE = /podimas|kalakki|bhurji|omelet|poriyal|\bfry\b|roast|varuval|chukka|thokku|pachadi|raita|kosumalli|kootu|molagootal|mulagootal|masiyal|rasam|soup|chutney|thogayal|thuvaiyal|pickle|oorugai|kurma|salna|sagu|potato masala|tiffin sambar|paruppu \(plain|kola urundai|sundal|payasam|kanji|milagai podi/;
+  const SIDE_OWN = ['snack', 'sweet', 'drinks', 'chutney'];
   const TN_RECIPES = TN_RAW.map((r, i) => ({
     id: 'tn' + String(i + 1).padStart(3, '0'),
     name: r[0],
-    cats: r[1].split(','),
+    cats: r[1].split(',').concat(SIDE_RE.test(r[0].toLowerCase()) && !/kanji/i.test(r[0]) && !r[1].split(',').some((c) => SIDE_OWN.includes(c)) ? ['side'] : []),
     ing: r[2].split(';').map((x) => { const p = x.split('|'); return [p[0].trim(), (p[1] || '').trim()]; }),
     steps: r[3].split('~').join('\n'),
     link: '',
@@ -260,6 +263,11 @@ window.addEventListener('error', (e) => {
   function withPrebuilt(d) {
     const offered = new Set(d.offered || []);
     const have = new Set(d.recipes.map((r) => r.id));
+    if (!offered.has('migr:side1')) { // one-time: tag the matching pre-built dishes as side dishes
+      const sideIds = new Set(TN_RECIPES.filter((r) => r.cats.includes('side')).map((r) => r.id)); sideIds.add('s2');
+      d.recipes.forEach((r) => { if (sideIds.has(r.id) && !r.cats.includes('side')) r.cats = r.cats.concat('side'); });
+      offered.add('migr:side1');
+    }
     const fresh = TN_RECIPES.filter((r) => !offered.has(r.id));
     fresh.forEach((r) => { offered.add(r.id); if (!have.has(r.id)) d.recipes.push({ ...r, cats: r.cats.slice(), ing: r.ing.map((i) => i.slice()) }); });
     d.offered = [...offered];
@@ -271,6 +279,7 @@ window.addEventListener('error', (e) => {
     { id: 'tiffin', label: 'Dosa, Idli & Tiffin' },
     { id: 'rice', label: 'Rice' },
     { id: 'curry', label: 'Curry & Gravy' },
+    { id: 'side', label: 'Side dish' },
     { id: 'dal', label: 'Dal & Soup' },
     { id: 'nonveg', label: 'Egg & Non-veg' },
     { id: 'noodles', label: 'Pasta & Noodles' },
@@ -545,8 +554,7 @@ window.addEventListener('error', (e) => {
   }
   /* Which dishes make sense as a main meal for each slot.
      Sides (chutney, poriyal, omelette, rasam, kurma, snacks, sweets, drinks...) are never planned as a meal. */
-  const NOT_MAIN_CATS = ['chutney', 'snack', 'sweet', 'drinks', 'salad', 'baking', 'airfryer', 'oven', 'noodles'];
-  const SIDE_RE = /podimas|kalakki|bhurji|omelet|poriyal|\bfry\b|roast|varuval|chukka|thokku|pachadi|raita|kosumalli|kootu|molagootal|mulagootal|masiyal|rasam|soup|chutney|thogayal|thuvaiyal|pickle|oorugai|kurma|salna|sagu|potato masala|tiffin sambar|paruppu \(plain|kola urundai|sundal|payasam|kanji|\bpodi\b/;
+  const NOT_MAIN_CATS = ['side', 'chutney', 'snack', 'sweet', 'drinks', 'salad', 'baking', 'airfryer', 'oven', 'noodles'];
   const GRAVY_RE = /kuzhambu|kulambu|curry|sambar|masala/;
   const SOUTH_RE = /idli|dosa|dosai|sambar|rasam|upma|pongal|kuzhambu|kulambu|appam|parotta|puttu|idiyappam|uthappam|adai|sevai|curd rice|lemon rice|tamarind rice|coconut rice|chettinad|kootu|poriyal|avial|kozhukattai|koozh|kali\b/;
   const isSouth = (r) => /^tn\d/.test(r.id) || SOUTH_RE.test(norm(r.name));
