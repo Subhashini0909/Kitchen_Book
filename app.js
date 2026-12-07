@@ -233,8 +233,7 @@
     <div class="cats">${tiles}</div>
     <input class="search" id="q" placeholder="Search dish or ingredient" maxlength="40" value="${esc(state.q)}" autocomplete="off" aria-label="Search recipes">
     ${title}
-    <div id="list">${listHtml()}</div>
-    <div id="appbox"></div>`;
+    <div id="list">${listHtml()}</div>`;
   }
 
   function detailView(r) {
@@ -385,10 +384,10 @@
     let r = state.open && state.data.recipes.find((x) => x.id === state.open);
     if (state.open && !r) { clearOpen(); r = null; }
     if (state.tab === 'add' && !state.draft) state.draft = draftFrom(state.editId ? state.data.recipes.find((x) => x.id === state.editId) : null);
-    view.innerHTML = r ? detailView(r) : state.tab === 'find' ? findView() : state.tab === 'plan' ? planView() : state.tab === 'book' ? bookView() : formView();
+    view.innerHTML = r ? detailView(r) : state.tab === 'find' ? findView() : state.tab === 'plan' ? planView() : state.tab === 'book' ? bookView() : state.tab === 'profile' ? '<h1>Profile</h1><div id="appbox"></div>' : formView();
     view.querySelectorAll('.fill').forEach((el) => { el.style.width = el.dataset.w + '%'; });
     document.querySelectorAll('#nav .navI').forEach((b) => b.classList.toggle('on', b.dataset.v === state.tab && !r));
-    if (!r && state.tab === 'book') updateAppBox();
+    if (!r && state.tab === 'profile') updateAppBox();
   }
 
   /* ---------- actions ---------- */
@@ -538,10 +537,10 @@
     meta.dirty = true; saveMeta(); setStatus('pending');
     clearTimeout(sync.timer); sync.timer = setTimeout(syncNow, 1200);
   }
-  async function syncNow() {
+  async function syncNow(quiet) {
     if (!syncOn || !meta.session) return;
     if (sync.busy) { sync.again = true; return; }
-    sync.busy = true; setStatus('syncing');
+    sync.busy = true; if (quiet !== true) setStatus('syncing');
     try {
       const token = await freshToken();
       const uid = meta.session.user.id;
@@ -652,7 +651,7 @@
     auth.busy = false; renderAuth();
   }
   function openAuth(mode) { auth.open = true; auth.mode = mode || 'in'; auth.err = ''; auth.note = ''; renderAuth(); }
-  function refreshAccount() { if (!state.open && state.tab === 'book') updateAppBox(); }
+  function refreshAccount() { if (!state.open && state.tab === 'profile') updateAppBox(); }
 
   /* links from confirmation / reset emails arrive as #access_token=... */
   async function handleEmailLink() {
@@ -673,6 +672,8 @@
       else if (meta.session) syncNow();
     });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && meta.session) syncNow(); });
+    window.addEventListener('focus', () => syncNow(true));
+    setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine && !sync.busy) syncNow(true); }, 10000);
     window.addEventListener('online', () => { if (meta.session) syncNow(); });
   }
 
@@ -694,32 +695,78 @@
          <div class="row even tight"><button class="btn ghost" data-act="syncNow">Sync now</button><button class="btn ghost" data-act="signOut">Sign out</button></div>`
       : `<h2 class="sec">Account</h2><p class="mu small">Sign in to see the same recipes on your phone, tablet and computer.</p>
          <button class="btn ghost" data-act="signIn">Sign in or create account</button>`;
-    b.innerHTML = `${account}${install ? `<h2 class="sec">Install</h2>${install}` : ''}
-      <h2 class="sec">Backup</h2>
-      <p class="mu small">${meta.session ? 'Your recipes are saved to your account. You can still export a copy now and then.' : 'Your recipes are stored only on this device. Export a copy now and then, or to move to a new phone.'}</p>
-      <div class="row even tight"><button class="btn ghost" data-act="export">Export</button><button class="btn ghost" data-act="import">Import</button></div>`;
+    const html = `${account}
+      <h2 class="sec">Export recipes</h2>
+      <p class="mu small">Download all your recipes. For PDF, choose <b>Save as PDF</b> in the print window.</p>
+      <div class="row even tight"><button class="btn ghost" data-act="word">Word</button><button class="btn ghost" data-act="pdf">PDF</button></div>
+      ${install ? `<h2 class="sec">Install</h2>${install}` : ''}`;
+    if (b.innerHTML !== html) b.innerHTML = html;
   }
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; updateAppBox(); });
   window.addEventListener('appinstalled', () => { deferredPrompt = null; updateAppBox(); toast('Installed'); });
 
-  function exportData() {
-    const blob = new Blob([JSON.stringify({ app: 'kitchen-notebook', version: 1, ...state.data }, null, 2)], { type: 'application/json' });
+  /* ---------- export: Word and PDF ---------- */
+  function bookLines() {
+    const out = [['Title', 'Kitchen Notebook']];
+    state.data.recipes.forEach((r) => {
+      out.push(['Heading1', r.name]);
+      const cats = (r.cats || []).map(catLabel).filter(Boolean).join(', ');
+      if (cats) out.push(['', cats]);
+      out.push(['Heading2', 'Ingredients']);
+      r.ing.forEach(([n, q]) => out.push(['', '• ' + n + (q ? ': ' + q : '')]));
+      const steps = String(r.steps || '').split('\n').filter((x) => x.trim());
+      if (steps.length) { out.push(['Heading2', 'Method']); steps.forEach((x, i) => out.push(['', (i + 1) + '. ' + x.trim()])); }
+      if (r.notes) out.push(['Heading2', 'Notes'], ['', r.notes]);
+      if (r.link) out.push(['', r.link]);
+    });
+    return out;
+  }
+  function crc32(b) {
+    let c = -1;
+    for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); }
+    return (c ^ -1) >>> 0;
+  }
+  function zip(files) { // uncompressed zip, which is all a .docx needs
+    const enc = new TextEncoder(), parts = [], dir = [];
+    const le = (...f) => new Uint8Array(f.flatMap(([v, n]) => Array.from({ length: n }, (_, i) => (v >>> (8 * i)) & 255)));
+    let off = 0, dirLen = 0;
+    files.forEach(([name, text]) => {
+      const n = enc.encode(name), d = enc.encode(text);
+      const common = [[20, 2], [0x800, 2], [0, 2], [0, 2], [33, 2], [crc32(d), 4], [d.length, 4], [d.length, 4], [n.length, 2], [0, 2]];
+      const head = le([0x04034b50, 4], ...common);
+      const cen = le([0x02014b50, 4], [20, 2], ...common, [0, 2], [0, 2], [0, 2], [0, 4], [off, 4]);
+      parts.push(head, n, d); dir.push(cen, n);
+      off += head.length + n.length + d.length; dirLen += cen.length + n.length;
+    });
+    const end = le([0x06054b50, 4], [0, 2], [0, 2], [files.length, 2], [files.length, 2], [dirLen, 4], [off, 4], [0, 2]);
+    return new Blob([...parts, ...dir, end], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  }
+  function exportWord() {
+    const x = (t) => String(t).replace(/[\x00-\x08\x0B-\x1F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+    const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    const rels = (type, target) => `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/${type}" Target="${target}"/></Relationships>`;
+    const style = (id, name, size) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/></w:pPr><w:rPr><w:b/><w:sz w:val="${size}"/></w:rPr></w:style>`;
+    const body = bookLines().map(([s, t]) => `<w:p>${s ? `<w:pPr><w:pStyle w:val="${s}"/></w:pPr>` : ''}<w:r><w:t xml:space="preserve">${x(t)}</w:t></w:r></w:p>`).join('');
+    const type = (part, kind) => `<Override PartName="/word/${part}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${kind}+xml"/>`;
+    const blob = zip([
+      ['[Content_Types].xml', `${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${type('document', 'document.main')}${type('styles', 'styles')}</Types>`],
+      ['_rels/.rels', rels('officeDocument', 'word/document.xml')],
+      ['word/_rels/document.xml.rels', rels('styles', 'styles.xml')],
+      ['word/styles.xml', `${X}<w:styles ${W}>${style('Title', 'Title', 48)}${style('Heading1', 'heading 1', 32)}${style('Heading2', 'heading 2', 24)}</w:styles>`],
+      ['word/document.xml', `${X}<w:document ${W}><w:body>${body}</w:body></w:document>`],
+    ]);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'kitchen-notebook-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.href = URL.createObjectURL(blob); a.download = 'kitchen-notebook.docx';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast('Backup downloaded');
+    toast('Word file downloaded');
   }
-  async function importData(file) {
-    try {
-      if (file.size > 2 * 1024 * 1024) throw new Error('too big');
-      const p = JSON.parse(await file.text());
-      if (!p || !Array.isArray(p.recipes)) throw new Error('bad shape');
-      const d = cleanData(p);
-      if (!confirm(`Replace your current recipes and pantry with this backup (${d.recipes.length} recipes)?`)) return;
-      commit(d); render(); toast('Backup restored');
-    } catch (e) { alert('That file is not a valid Kitchen Notebook backup.'); }
+  function exportPdf() {
+    const tag = { Title: 'h1', Heading1: 'h2', Heading2: 'h3' };
+    $('#printArea').innerHTML = bookLines().map(([s, t]) => `<${tag[s] || 'p'}>${esc(t)}</${tag[s] || 'p'}>`).join('');
+    window.print();
   }
 
   /* ---------- toast ---------- */
@@ -757,8 +804,8 @@
       case 'syncNow': syncNow(); break;
       case 'authMode': auth.mode = v; auth.err = ''; auth.note = ''; renderAuth(); break;
       case 'authSkip': auth.open = false; meta.skipped = true; saveMeta(); renderAuth(); break;
-      case 'export': exportData(); break;
-      case 'import': $('#importFile').click(); break;
+      case 'word': exportWord(); break;
+      case 'pdf': exportPdf(); break;
       case 'planRange': setOpts({ range: v }); break;
       case 'planSlot': toggleSlot(v); break;
       case 'planPantry': setOpts({ pantry: !state.data.plan.opts.pantry }); break;
@@ -783,10 +830,6 @@
     else if (t.dataset && t.dataset.k && state.draft) state.draft[t.dataset.k] = t.value;
   });
   document.addEventListener('submit', (e) => { if (e.target.id === 'authForm') { e.preventDefault(); submitAuth(); } });
-  $('#importFile').addEventListener('change', (e) => {
-    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) importData(f);
-  });
-
   /* ---------- boot ---------- */
   history.replaceState({}, '');
   $('#app').classList.add('boot');

@@ -277,3 +277,13 @@ h1 + .ctags { margin: -4px 0 0; }
 .linkb.quiet { color: var(--muted); }
 .note { color: var(--ok); margin-top: 18px; font-size: 15px; }
 .note:empty { margin: 0; }
+@media (min-width: 900px) { #nav { grid-row: 2 / 4; padding-bottom: 32px; } .navProfile { margin-top: auto; } }
+#printArea { display: none; }
+@media print {
+  @page { margin: 18mm; }
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; color: #000; }
+  body > * { display: none !important; }
+  body > #printArea { display: block !important; }
+  #printArea h2 { margin-top: 28px; break-after: avoid; }
+  #printArea h3 { break-after: avoid; }
+}
