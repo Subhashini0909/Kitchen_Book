@@ -1,3 +1,8 @@
+// Safety net: if the app ever fails to start, show why instead of a blank page.
+window.addEventListener('error', (e) => {
+  const v = document.getElementById('view');
+  if (v && !v.innerHTML.trim()) { v.textContent = 'Kitchen Notebook could not start: ' + (e.message || 'unknown error') + ' (line ' + (e.lineno || '?') + '). Please reload.'; }
+});
 (() => {
   'use strict';
 
@@ -712,7 +717,16 @@
 
   /* ---------- render ---------- */
   let renders = 0;
+  function showFatal(e) {
+    console.error(e);
+    view.innerHTML = `<h1>Something went wrong</h1><p class="mu small">${esc((e && e.message) || String(e))}</p>
+      <div class="row even"><button class="btn" data-act="reload">Reload</button><button class="btn ghost" data-act="resetLocal">Reset this device's copy</button></div>
+      <p class="mu small">Reset removes the copy stored on this device. If you are signed in, your recipes come back from your account.</p>`;
+  }
   function render() {
+    try { renderInner(); } catch (e) { showFatal(e); }
+  }
+  function renderInner() {
     if (renders++ > 0) $('#app').classList.remove('boot');
     let r = state.open && state.data.recipes.find((x) => x.id === state.open);
     if (state.open && !r) { clearOpen(); r = null; }
@@ -1125,6 +1139,10 @@
     const v = el.dataset.v;
     switch (el.dataset.act) {
       case 'tab': go(v); break;
+      case 'reload': location.reload(); break;
+      case 'resetLocal':
+        if (confirm('Remove the copy stored on this device and reload?')) { try { localStorage.removeItem(KEY); } catch (err) { /* ignore */ } meta.rev = null; meta.dirty = false; saveMeta(); location.reload(); }
+        break;
       case 'addPantry': addPantry(); break;
       case 'rmPantry': commit({ ...state.data, pantry: state.data.pantry.filter((x) => x !== v) }); render(); break;
       case 'open': showDetail(v); break;
