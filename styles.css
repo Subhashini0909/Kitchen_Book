@@ -362,3 +362,40 @@ input.narrow { max-width: 110px; }
 .cookNav .btn { padding: 20px 12px; font-size: 18px; }
 .cookWake { text-align: center; font-size: 13px; min-height: 1.5em; padding: 0 14px calc(10px + env(safe-area-inset-bottom, 0px)); }
 @media (prefers-reduced-motion: reduce) { .tmChip.done { animation: none; } .cookFill { transition: none; } }
+
+/* ---------- pantry: quantity, use-by date, use up soon ---------- */
+.chipx { display: inline-flex; align-items: stretch; background: #FFFDF8; border: 1px solid var(--line2); border-radius: 2px; }
+.chipE { background: none; border: 0; padding: 7px 6px 7px 12px; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.chipE small { display: block; font-size: 12px; line-height: 1.3; color: var(--muted); }
+.chipR { background: none; border: 0; padding: 0 12px 0 8px; color: var(--muted); font: inherit; font-size: 20px; cursor: pointer; }
+.chipR:hover { color: var(--bad); }
+.chipx.soon { border-color: #C98A1B; }
+.chipx.soon .chipE small { color: #8A5A00; font-weight: 600; }
+.chipx.exp { border-color: var(--bad); }
+.chipx.exp .chipE small { color: var(--bad); font-weight: 600; }
+.pedit { margin-top: 18px; padding: 6px 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; }
+.peditH { margin-top: 12px; font-family: var(--serif); font-style: italic; font-size: 24px; }
+.pedit .label { margin-top: 18px; }
+.pedit .opts { margin-top: 14px; }
+input[type="date"] { min-height: 48px; text-align: left; }
+.useup { margin-top: 6px; }
+.uuRow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 17px; }
+.uuRow.soon .uuW { color: #8A5A00; font-weight: 600; }
+.uuRow.exp .uuW { color: var(--bad); font-weight: 600; }
+.uuW { font-size: 15px; text-align: right; }
+.pedit .row.even { margin-top: 22px; }
+
+/* ---------- barcode scanner ---------- */
+.scanLine { margin-top: 12px; }
+#scan { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 30; display: flex; flex-direction: column; background: var(--bg); padding-top: env(safe-area-inset-top, 0px); }
+#scan[hidden] { display: none; }
+#scan > * { width: 100%; max-width: 720px; margin-left: auto; margin-right: auto; }
+.scanBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 18px 22px calc(24px + env(safe-area-inset-bottom, 0px)); }
+.scanBox { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 55vh; background: #1d1612; border-radius: 2px; overflow: hidden; }
+.scanBox video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scanGuide { position: absolute; left: 12%; right: 12%; top: 32%; bottom: 32%; border: 2px solid #FFF8EC; border-radius: 6px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .35); pointer-events: none; }
+.scanHint, .scanMsg { margin-top: 14px; }
+.scanMsg { font-size: 17px; }
+.scanFound { font-size: 18px; margin-top: 4px; }
+.scanForm .row.even { margin-top: 22px; }
+.scanBody .row { margin-top: 22px; }

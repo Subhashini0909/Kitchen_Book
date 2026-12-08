@@ -580,6 +580,36 @@ window.addEventListener('error', (e) => {
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = (s) => s.toLowerCase().trim().replace(/\s+/g, ' ');
   const has = (p, n) => { n = norm(n); return p.some((x) => n.includes(x) || x.includes(n)); };
+
+  /* ---------- pantry: how much you have and when to use it by ---------- */
+  const USE_SOON = 3; // days: anything due within this many days is flagged "use up soon"
+  const isoDate = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const validDate = (s) => {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    const [y, m, d] = s.split('-').map(Number), t = new Date(y, m - 1, d);
+    return y >= 2000 && y <= 2100 && t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d;
+  };
+  const daysLeft = (s) => {
+    const [y, m, d] = s.split('-').map(Number), n = new Date();
+    return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5);
+  };
+  const plusDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return isoDate(d); };
+  const expBadge = (e) => {
+    const n = daysLeft(e);
+    if (n < 0) return 'expired';
+    if (n === 0) return 'today';
+    if (n <= USE_SOON) return n === 1 ? 'tomorrow' : n + ' days';
+    const [y, m, d] = e.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  };
+  const expWords = (n) => (n < -1 ? 'expired ' + (-n) + ' days ago' : n === -1 ? 'expired yesterday' : n === 0 ? 'use today' : n === 1 ? 'use by tomorrow' : 'use within ' + n + ' days');
+  const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // does a recipe ingredient use this pantry item? (whole words, so "oil" does not match "boiled")
+  const usesItem = (name, ing) => {
+    const n = norm(ing);
+    if (name === 'milk' && /(^|[^a-z])(coconut|almond|soy|oat)([^a-z]|$)/.test(n)) return false; // plant milks are not dairy milk
+    return new RegExp('(^|[^a-z])' + reEsc(name) + '(?:e?s)?([^a-z]|$)').test(n) || new RegExp('(^|[^a-z])' + reEsc(n) + '(?:e?s)?([^a-z]|$)').test(name);
+  };
   const safeUrl = (u) => {
     u = (u || '').trim(); if (!u) return '';
     if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
@@ -794,7 +824,16 @@ window.addEventListener('error', (e) => {
     });
     const pantry = Array.isArray(p.pantry) ? [...new Set(p.pantry.filter((x) => typeof x === 'string').map((x) => norm(x.slice(0, 40))).filter(Boolean))] : [];
     const offered = Array.isArray(p.offered) ? [...new Set(p.offered.filter((x) => typeof x === 'string').map((x) => x.slice(0, 40)))].slice(0, 3000) : [];
-    const out = withPrebuilt({ recipes, pantry, plan: cleanPlan(p.plan), offered });
+    const pinfo = {};
+    if (p.pinfo && typeof p.pinfo === 'object') {
+      pantry.forEach((n) => {
+        const i = n !== '__proto__' && Object.prototype.hasOwnProperty.call(p.pinfo, n) ? p.pinfo[n] : null;
+        if (!i || typeof i !== 'object') return;
+        const q = str(i.q, 24).trim(), e = validDate(i.e) ? i.e : '';
+        if (q || e) pinfo[n] = { q, e };
+      });
+    }
+    const out = withPrebuilt({ recipes, pantry, pinfo, plan: cleanPlan(p.plan), offered });
     return out;
   }
 
@@ -804,7 +843,7 @@ window.addEventListener('error', (e) => {
       const raw = localStorage.getItem(KEY);
       if (raw) { const p = JSON.parse(raw); if (p && Array.isArray(p.recipes)) return cleanData(p); }
     } catch (e) { /* fall through to seed */ }
-    return withPrebuilt({ recipes: SEED.map((r) => ({ ...r })), pantry: [], plan: cleanPlan(null), offered: [] });
+    return withPrebuilt({ recipes: SEED.map((r) => ({ ...r })), pantry: [], pinfo: {}, plan: cleanPlan(null), offered: [] });
   }
   function commit(d) {
     state.data = d;
@@ -814,7 +853,7 @@ window.addEventListener('error', (e) => {
   }
 
   /* ---------- state ---------- */
-  const state = { data: load(), tab: 'find', open: null, editId: null, q: '', cat: 'all', draft: null, portion: 2, portionFor: null };
+  const state = { data: load(), tab: 'find', pedit: null, open: null, editId: null, q: '', cat: 'all', draft: null, portion: 2, portionFor: null };
   const view = $('#view');
 
   const draftFrom = (r) => ({
@@ -839,6 +878,7 @@ window.addEventListener('error', (e) => {
   }
   window.addEventListener('popstate', (e) => {
     const wasCook = !!cook.id;
+    if (scan.open && !(e.state && e.state.scan)) scanTeardown(); // Back button while scanning
     if (cook.id && !(e.state && e.state.cook)) { // Back button while cooking
       if (!cook.leaving && cookRunning() && !confirm('A timer is still running. Leave cook mode and stop it?')) {
         history.pushState({ open: cook.id, cook: true }, ''); return;
@@ -848,10 +888,61 @@ window.addEventListener('error', (e) => {
     state.open = (e.state && e.state.open) || null; if (!wasCook) view.scrollTop = 0; render();
   });
   function go(t) {
-    state.tab = t; clearOpen();
+    state.tab = t; state.pedit = null; clearOpen();
     if (t !== 'add') { state.editId = null; state.draft = null; }
     else if (!state.draft) state.draft = draftFrom(null);
     view.scrollTop = 0; render();
+  }
+
+  /* ---------- pantry list, editor and "use up soon" ---------- */
+  function pantryChips(pantry) {
+    const info = state.data.pinfo || {};
+    return pantry.map((p) => {
+      const i = info[p] || {}, n = i.e ? daysLeft(i.e) : null;
+      const cls = n === null ? '' : n < 0 ? ' exp' : n <= USE_SOON ? ' soon' : '';
+      const meta = [i.q, i.e ? expBadge(i.e) : ''].filter(Boolean).join(' \u00b7 ');
+      return `<span class="chipx${cls}"><button type="button" class="chipE" data-act="pEdit" data-v="${esc(p)}" aria-label="Edit ${esc(p)}: quantity and use-by date">${esc(p)}${meta ? `<small>${esc(meta)}</small>` : ''}</button><button type="button" class="chipR" data-act="rmPantry" data-v="${esc(p)}" aria-label="Remove ${esc(p)}">&times;</button></span>`;
+    }).join('');
+  }
+  function pantryExtras() {
+    const { pantry } = state.data, info = state.data.pinfo || {}, name = state.pedit;
+    if (name && pantry.includes(name)) {
+      const i = info[name] || {};
+      const quick = [['2', '2 days'], ['5', '5 days'], ['7', '1 week'], ['14', '2 weeks'], ['', 'No date']];
+      return `<div class="pedit" id="pedit">
+        <div class="peditH">${esc(name)}</div>
+        <label class="label" for="pQty">How much do you have? (optional)</label>
+        <input id="pQty" maxlength="24" placeholder="500 g, 2, 1 litre" autocomplete="off" value="${esc(i.q || '')}">
+        <label class="label" for="pExp">Use by (optional)</label>
+        <input id="pExp" type="date" value="${esc(i.e || '')}">
+        <div class="opts">${quick.map(([v, l]) => `<button type="button" class="opt" data-act="pQuick" data-v="${v}">${l}</button>`).join('')}</div>
+        <div class="row even"><button class="btn" data-act="pSave">Save</button><button class="btn ghost" data-act="pCancel">Cancel</button></div>
+      </div>`;
+    }
+    return pantry.length && !Object.keys(info).length ? '<p class="mu small mt16">Tap an ingredient to note how much you have and when to use it by.</p>' : '';
+  }
+  function useUpHtml() {
+    const { pantry, recipes } = state.data, info = state.data.pinfo || {};
+    const items = pantry.filter((p) => info[p] && info[p].e)
+      .map((p) => ({ name: p, n: daysLeft(info[p].e), q: info[p].q || '' }))
+      .filter((x) => x.n <= USE_SOON).sort((a, b) => a.n - b.n);
+    if (!items.length) return '';
+    const fresh = items.filter((x) => x.n >= 0); // expired food is flagged, never suggested
+    const sugg = recipes.map((r) => {
+      const used = fresh.filter((x) => r.ing.some((i) => usesItem(x.name, i[0])));
+      return { r, used, score: used.reduce((a, x) => a + (USE_SOON + 1 - x.n), 0), miss: r.ing.filter((i) => !has(pantry, i[0])).length };
+    }).filter((x) => x.used.length).sort((a, b) => b.score - a.score || a.miss - b.miss || a.r.name.localeCompare(b.r.name)).slice(0, 5);
+    const rows = items.map((x) => `<div class="uuRow ${x.n < 0 ? 'exp' : 'soon'}"><span><b>${esc(x.name)}</b>${x.q ? ' <span class="mu">' + esc(x.q) + '</span>' : ''}</span><span class="uuW">${esc(expWords(x.n))}</span></div>`).join('');
+    const dishes = sugg.map(({ r, used, miss }) => `<div class="dish tap" role="button" tabindex="0" data-act="open" data-v="${esc(r.id)}">
+        <div>
+          <div class="dishT">${esc(r.name)}</div>
+          <div class="dishS ${miss ? 'mu' : 'ok'}">Uses ${esc(used.map((x) => x.name).join(', '))} &middot; ${miss ? miss + ' to buy' : 'you have everything'}</div>
+        </div>
+      </div>`).join('');
+    return `<h2 class="sec">Use up soon</h2>
+      <div class="useup">${rows}</div>
+      ${items.some((x) => x.n < 0) ? '<p class="mu small mt16">Past the date you set: check it before using, or remove it.</p>' : ''}
+      ${fresh.length ? (sugg.length ? `<p class="mu small mt16">Dishes that use them:</p>${dishes}` : '<p class="mu small mt16">None of your recipes use these yet.</p>') : ''}`;
   }
 
   /* ---------- views ---------- */
@@ -887,7 +978,10 @@ window.addEventListener('error', (e) => {
         <input id="pantryInp" placeholder="egg, tomato, rice…" maxlength="80" autocapitalize="none" autocomplete="off" autocorrect="off" enterkeyhint="done" aria-label="Ingredients you have">
         <button class="btn" data-act="addPantry">Add</button>
       </div>
-      <div class="chips">${pantry.map((p) => `<button class="chip" data-act="rmPantry" data-v="${esc(p)}" aria-label="Remove ${esc(p)}">${esc(p)}</button>`).join('')}</div>
+      <p class="scanLine"><button class="btn ghost mini" data-act="scan">Scan a barcode</button></p>
+      <div class="chips">${pantryChips(pantry)}</div>
+      ${pantryExtras()}
+      ${useUpHtml()}
       ${body}`;
   }
 
@@ -1155,7 +1249,8 @@ window.addEventListener('error', (e) => {
           <input id="pantryInp" placeholder="rice, dal, onion, tomato…" maxlength="80" autocapitalize="none" autocomplete="off" autocorrect="off" enterkeyhint="done" aria-label="Ingredients you have">
           <button class="btn" data-act="addPantry">Add</button>
         </div>
-        <div class="chips">${pantry.map((p) => `<button class="chip" data-act="rmPantry" data-v="${esc(p)}" aria-label="Remove ${esc(p)}">${esc(p)}</button>`).join('')}</div>`
+        <p class="scanLine"><button class="btn ghost mini" data-act="scan">Scan a barcode</button></p>
+        <div class="chips">${pantryChips(pantry)}</div>${pantryExtras()}`
         : '<p class="mu small mt16">A varied plan picked at random from your collection.</p>'}
       ${recipes.length
         ? `${recipes.length < 7 ? '<p class="mu small">Some dishes will repeat. Add more recipes for more variety.</p>' : ''}<div class="row even"><button class="btn" data-act="planMake">${res ? 'Create new plan' : 'Create plan'}</button></div>`
@@ -1385,7 +1480,9 @@ window.addEventListener('error', (e) => {
     local.recipes.forEach((r) => { if (first && seedIds.has(r.id) && !byId.has(r.id)) return; byId.set(r.id, r); });
     const pantry = [...new Set(remote.pantry.concat(local.pantry))];
     const plan = first && remote.plan.result ? remote.plan : local.plan;
-    return { recipes: [...byId.values()], pantry, plan, offered: [...new Set((remote.offered || []).concat(local.offered || []))] };
+    const both = { ...(remote.pinfo || {}), ...(local.pinfo || {}) }, pinfo = {};
+    pantry.forEach((n) => { if (Object.prototype.hasOwnProperty.call(both, n)) pinfo[n] = both[n]; });
+    return { recipes: [...byId.values()], pantry, pinfo, plan, offered: [...new Set((remote.offered || []).concat(local.offered || []))] };
   }
   function applyRemote(d) {
     state.data = d;
@@ -1441,7 +1538,7 @@ window.addEventListener('error', (e) => {
   function afterSignIn() {
     const uid = meta.session.user.id;
     if (meta.owner && meta.owner !== uid) { // a different person used this device: don't mix notebooks
-      state.data = withPrebuilt({ recipes: SEED.map((r) => ({ ...r })), pantry: [], plan: cleanPlan(null), offered: [] });
+      state.data = withPrebuilt({ recipes: SEED.map((r) => ({ ...r })), pantry: [], pinfo: {}, plan: cleanPlan(null), offered: [] });
       try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
     }
     meta.owner = uid; meta.rev = null; meta.dirty = false; saveMeta();
@@ -1813,6 +1910,182 @@ window.addEventListener('error', (e) => {
     else if (e.key === 'ArrowLeft') { e.preventDefault(); cookGo(-1); }
   });
 
+  /* ---------- scan a product barcode: name and quantity are filled in for you ---------- */
+  const scan = { open: false, mode: 'cam', res: null, err: '', stream: null, det: null, timer: 0, seq: 0, cam: 0 };
+  const CODES_KEY = 'kn-codes'; // barcodes you have added before, remembered on this device
+  const codesLoad = () => { try { const o = JSON.parse(localStorage.getItem(CODES_KEY)); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+  function codeRemember(code, n, q) {
+    try {
+      const o = codesLoad(); delete o[code]; o[code] = { n, q };
+      Object.keys(o).slice(0, Math.max(0, Object.keys(o).length - 400)).forEach((k) => delete o[k]);
+      localStorage.setItem(CODES_KEY, JSON.stringify(o));
+    } catch (e) { /* ignore */ }
+  }
+  // the pantry name that matches your recipes best: the longest recipe ingredient found in the product name
+  function suggestName(text) {
+    const t = ' ' + norm(text).replace(/[^a-z0-9]+/g, ' ') + ' ', seen = new Set();
+    let best = '';
+    state.data.recipes.forEach((r) => r.ing.forEach((i) => {
+      const c = norm(String(i[0]).replace(/\([^)]*\)/g, '')).replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (c.length < 3 || seen.has(c)) return;
+      seen.add(c);
+      if (c.length > best.length && (t.includes(' ' + c + ' ') || t.includes(' ' + c + 's ') || t.includes(' ' + c + 'es '))) best = c;
+    }));
+    return best.slice(0, 40);
+  }
+  async function offLookup(code) { // Open Food Facts: a free, public product database
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
+    try {
+      const res = await fetch('https://world.openfoodfacts.org/api/v2/product/' + code + '.json?fields=product_name,product_name_en,generic_name,generic_name_en,brands,quantity', { signal: ctl.signal });
+      if (!res.ok && res.status !== 404) throw new Error('http ' + res.status);
+      const j = await res.json(), p = j && j.status === 1 && j.product;
+      if (!p) return null;
+      const pn = String(p.product_name_en || p.product_name || '').trim(), gn = String(p.generic_name_en || p.generic_name || '').trim();
+      const brand = String(p.brands || '').split(',')[0].trim();
+      const title = [brand && !pn.toLowerCase().includes(brand.toLowerCase()) ? brand : '', pn || gn].filter(Boolean).join(' ').slice(0, 80);
+      if (!title) return null;
+      return { title, name: suggestName(pn + ' ' + gn) || norm(pn || gn).slice(0, 40), qty: String(p.quantity || '').trim().slice(0, 24) };
+    } finally { clearTimeout(to); }
+  }
+
+  function scanEl() {
+    let el = $('#scan');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'scan'; el.hidden = true;
+      el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Scan a product');
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+  function openScan() {
+    if (scan.open) return;
+    Object.assign(scan, { open: true, mode: 'cam', res: null, err: '' });
+    history.pushState({ scan: true }, '');
+    scanEl().hidden = false;
+    try { $('#app').inert = true; } catch (e) { /* ignore */ }
+    scanRender();
+  }
+  function scanStopCam() {
+    clearTimeout(scan.timer); scan.cam++;
+    if (scan.stream) { scan.stream.getTracks().forEach((t) => t.stop()); scan.stream = null; }
+  }
+  function scanTeardown() {
+    scanStopCam(); scan.open = false; scan.seq++; scan.res = null;
+    const el = $('#scan'); if (el) { el.hidden = true; el.innerHTML = ''; }
+    try { $('#app').inert = false; } catch (e) { /* ignore */ }
+  }
+  function scanClose() {
+    if (!scan.open) return;
+    if (history.state && history.state.scan) history.back(); else { scanTeardown(); render(); }
+  }
+  const SCAN_QUICK = [['2', '2 days'], ['5', '5 days'], ['7', '1 week'], ['14', '2 weeks'], ['', 'No date']];
+  function scanRender() {
+    let body = '';
+    if (scan.mode === 'loading') {
+      body = '<p class="scanMsg" role="status">Looking up the product…</p>';
+    } else if (scan.mode === 'form' && scan.res) {
+      const r = scan.res;
+      const msg = r.title
+        ? (r.from === 'memory' ? 'Remembered from last time: ' : 'Found: ') + '<b>' + esc(r.title) + '</b>'
+        : r.note === 'offline' ? 'Could not reach the product database (are you offline?). Type the details yourself.'
+          : 'This barcode is not in the product database. Type a name and the app will remember it next time.';
+      body = `<div class="scanForm">
+        <p class="scanFound">${msg}</p>
+        <label class="label" for="sName">Name in your pantry</label>
+        <input id="sName" maxlength="40" autocapitalize="none" autocomplete="off" value="${esc(r.name)}">
+        ${r.title && r.from !== 'memory' ? '<p class="mu small">Short names such as "butter" match your recipes best.</p>' : ''}
+        <label class="label" for="sQty">How much do you have? (optional)</label>
+        <input id="sQty" maxlength="24" autocomplete="off" placeholder="500 g, 2, 1 litre" value="${esc(r.qty)}">
+        <label class="label" for="sExp">Use by (optional)</label>
+        <input id="sExp" type="date">
+        <div class="opts">${SCAN_QUICK.map(([v, l]) => `<button type="button" class="opt" data-act="sQuick" data-v="${v}">${l}</button>`).join('')}</div>
+        <div id="sErr" class="err" role="alert"></div>
+        <div class="row even"><button type="button" class="btn" data-act="sAdd" data-v="0">Add to pantry</button><button type="button" class="btn ghost" data-act="sAdd" data-v="1">Add &amp; scan next</button></div>
+      </div>`;
+    } else {
+      const can = 'BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+      body = `${can && !scan.err ? '<div class="scanBox"><video id="scanVideo" playsinline muted></video><i class="scanGuide"></i></div><p class="mu scanHint" role="status">Point the camera at the barcode on the pack.</p>'
+        : `<p class="scanMsg">${esc(scan.err || 'This browser cannot scan barcodes with the camera.')} You can still type the number printed under the barcode.</p>`}
+        <div class="row"><input id="sCode" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="Barcode number" aria-label="Barcode number"><button type="button" class="btn ghost" data-act="sLookup">Look up</button></div>`;
+    }
+    scanEl().innerHTML = `
+      <div class="cookTop"><button type="button" class="cookX" data-act="scanClose" aria-label="Close scanner">&times;</button>
+        <div class="cookWho"><div class="cookName">Scan a product</div><div class="mu cookSub">Fills in the name and quantity. Add the use-by date yourself.</div></div></div>
+      <div class="scanBody">${body}</div>`;
+    if (scan.mode === 'cam') scanCamera();
+  }
+  async function scanCamera() {
+    scanStopCam();
+    const seq = scan.cam;
+    if (!('BarcodeDetector' in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || scan.err) return;
+    try {
+      if (!scan.det) {
+        try { scan.det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] }); } catch (e) { scan.det = new window.BarcodeDetector(); }
+      }
+    } catch (e) { scan.err = 'This browser cannot scan barcodes with the camera.'; scanRender(); return; }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    } catch (e) {
+      scan.err = e && e.name === 'NotAllowedError' ? 'Camera access is blocked. Allow it in your browser settings.' : 'Could not start the camera.';
+      if (scan.open && seq === scan.cam) scanRender();
+      return;
+    }
+    const v = $('#scanVideo');
+    if (!scan.open || scan.mode !== 'cam' || seq !== scan.cam || !v) { stream.getTracks().forEach((t) => t.stop()); return; }
+    scan.stream = stream; v.srcObject = stream; v.muted = true;
+    try { await v.play(); } catch (e) { /* ignore */ }
+    const tick = async () => {
+      if (!scan.open || scan.mode !== 'cam' || seq !== scan.cam) return;
+      try {
+        const codes = await scan.det.detect(v);
+        if (seq === scan.cam && codes && codes.length) { try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* ignore */ } scanHandle(codes[0].rawValue); return; }
+      } catch (e) { /* keep trying */ }
+      scan.timer = setTimeout(tick, 250);
+    };
+    tick();
+  }
+  async function scanHandle(raw) {
+    const code = String(raw || '').replace(/\D/g, '');
+    if (code.length < 6 || code.length > 14) { scan.err = ''; const e = $('#sCode'); if (e) e.focus(); toast('That is not a product barcode number'); setTimeout(() => { if (scan.open && scan.mode === 'cam') scanCamera(); }, 1200); return; }
+    scanStopCam();
+    const seq = ++scan.seq;
+    scan.mode = 'loading'; scanRender();
+    const mem = codesLoad()[code];
+    let res;
+    if (mem && typeof mem === 'object' && typeof mem.n === 'string' && mem.n) {
+      res = { code, title: mem.n, name: mem.n.slice(0, 40), qty: String(mem.q || '').slice(0, 24), from: 'memory' };
+    } else {
+      try {
+        const f = await offLookup(code);
+        res = f ? { code, title: f.title, name: f.name, qty: f.qty, from: 'db' } : { code, title: '', name: '', qty: '', note: 'notfound' };
+      } catch (e) { res = { code, title: '', name: '', qty: '', note: 'offline' }; }
+    }
+    if (!scan.open || seq !== scan.seq) return;
+    scan.res = res; scan.mode = 'form'; scanRender();
+    const n = $('#sName'); if (n && !n.value) n.focus();
+  }
+  function scanAdd(next) {
+    const nameEl = $('#sName'), err = $('#sErr'); if (!nameEl || !scan.res) return;
+    const name = norm(nameEl.value).slice(0, 40), qty = $('#sQty').value.trim().slice(0, 24), x = $('#sExp').value, exp = validDate(x) ? x : '';
+    if (!name) { if (err) err.textContent = 'Please type a name for this item.'; return; }
+    if (name === '__proto__') return;
+    const old = (state.data.pinfo || {})[name] || {};
+    const pantry = state.data.pantry.includes(name) ? state.data.pantry : [...state.data.pantry, name];
+    const pinfo = { ...(state.data.pinfo || {}) };
+    const q2 = qty || old.q || '', e2 = exp || old.e || '';
+    if (q2 || e2) pinfo[name] = { q: q2, e: e2 };
+    commit({ ...state.data, pantry, pinfo });
+    codeRemember(scan.res.code, name, qty);
+    toast('Added: ' + name);
+    if (next) { scan.res = null; scan.mode = 'cam'; scan.err = ''; scanRender(); render(); } else scanClose();
+  }
+  document.addEventListener('keydown', (e) => {
+    if (!scan.open) return;
+    if (e.key === 'Escape') { e.preventDefault(); scanClose(); }
+    else if (e.key === 'Enter' && e.target.id === 'sCode') { e.preventDefault(); scanHandle(e.target.value); }
+  });
+
   /* ---------- toast ---------- */
   let tt;
   function toast(m) {
@@ -1831,10 +2104,37 @@ window.addEventListener('error', (e) => {
         if (confirm('Remove the copy stored on this device and reload?')) { try { localStorage.removeItem(KEY); } catch (err) { /* ignore */ } meta.rev = null; meta.dirty = false; saveMeta(); location.reload(); }
         break;
       case 'addPantry': addPantry(); break;
-      case 'rmPantry': commit({ ...state.data, pantry: state.data.pantry.filter((x) => x !== v) }); render(); break;
+      case 'rmPantry': {
+        const pinfo = { ...(state.data.pinfo || {}) }; delete pinfo[v];
+        if (state.pedit === v) state.pedit = null;
+        commit({ ...state.data, pantry: state.data.pantry.filter((x) => x !== v), pinfo });
+        render(); break;
+      }
+      case 'pEdit': {
+        state.pedit = state.pedit === v ? null : v; render();
+        const ed = $('#pedit'); if (ed) { ed.scrollIntoView({ block: 'nearest' }); const q = $('#pQty'); if (q) q.focus(); }
+        break;
+      }
+      case 'pQuick': { const x = $('#pExp'); if (x) x.value = v ? plusDays(Number(v)) : ''; break; }
+      case 'pCancel': state.pedit = null; render(); break;
+      case 'pSave': {
+        const name = state.pedit, q = $('#pQty'), x = $('#pExp');
+        if (!name || name === '__proto__' || !q || !x) break;
+        const qty = q.value.trim().slice(0, 24), exp = validDate(x.value) ? x.value : '';
+        const pinfo = { ...(state.data.pinfo || {}) };
+        if (qty || exp) pinfo[name] = { q: qty, e: exp }; else delete pinfo[name];
+        commit({ ...state.data, pinfo });
+        state.pedit = null; render(); toast('Saved');
+        break;
+      }
       case 'open': showDetail(v); break;
       case 'back': closeDetail(); break;
       case 'cook': openCook(v); break;
+      case 'scan': openScan(); break;
+      case 'scanClose': scanClose(); break;
+      case 'sLookup': { const c = $('#sCode'); scanHandle(c ? c.value : ''); break; }
+      case 'sQuick': { const x = $('#sExp'); if (x) x.value = v ? plusDays(Number(v)) : ''; break; }
+      case 'sAdd': scanAdd(v === '1'); break;
       case 'cookClose': cookClose(); break;
       case 'cookNext': cookGo(1); break;
       case 'cookPrev': cookGo(-1); break;
@@ -1893,6 +2193,7 @@ window.addEventListener('error', (e) => {
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.id === 'pantryInp') { e.preventDefault(); addPantry(); }
+    else if (e.key === 'Enter' && e.target.id === 'pQty') { e.preventDefault(); const b = $('[data-act="pSave"]'); if (b) b.click(); }
     else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"][data-act]')) { e.preventDefault(); e.target.click(); }
   });
   document.addEventListener('input', (e) => {
