@@ -286,6 +286,22 @@ h1 + .ctags { margin: -4px 0 0; }
 .note { color: var(--ok); margin-top: 18px; font-size: 15px; }
 .note:empty { margin: 0; }
 @media (min-width: 900px) { #nav { grid-row: 2 / 4; padding-bottom: 32px; } .navProfile { margin-top: auto; } }
+/* ---------- portions (how many people) ---------- */
+.portion { margin: 18px 0 10px; padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; }
+.pHead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pLbl { font-family: var(--serif); font-size: 18px; }
+.stepper { display: inline-flex; align-items: center; background: #FFFDF8; border: 1px solid var(--line2); border-radius: 2px; }
+.stepB { width: 46px; height: 46px; flex: none; border: 0; background: none; color: var(--text); font: inherit; font-size: 26px; line-height: 1; cursor: pointer; }
+.stepB:hover { background: var(--panel); }
+.stepB:active { opacity: .7; }
+.pNum { min-width: 48px; text-align: center; font-family: var(--serif); font-size: 26px; font-variant-numeric: tabular-nums; }
+.pChips { margin-top: 14px; }
+.pChips .opt { min-width: 46px; padding: 9px 12px; text-align: center; }
+.pNote { margin-top: 12px; font-size: 14px; line-height: 1.5; }
+.qty { font-weight: 700; color: var(--accent); }
+.hint { margin-top: 8px; font-size: 14px; line-height: 1.5; max-width: 52ch; }
+input.narrow { max-width: 110px; }
+
 #printArea { display: none; }
 @media print {
   @page { margin: 18mm; }

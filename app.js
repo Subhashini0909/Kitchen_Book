@@ -8,10 +8,10 @@ window.addEventListener('error', (e) => {
 
   const KEY = 'kitchen.v1';
   const SEED = [
-    { id: 's1', name: 'Egg Fried Rice', cats: ['rice', 'nonveg'], ing: [['rice', '2 cups cooked'], ['egg', '2'], ['onion', '1 small, chopped'], ['soy sauce', '1 tbsp'], ['oil', '1 tbsp'], ['salt', '½ tsp']], steps: 'Heat oil in a pan.\nSauté onion for 2 minutes.\nPush aside, scramble the eggs.\nAdd rice, soy sauce and salt; toss 3 minutes.', link: '', notes: 'Day-old rice works best.' },
-    { id: 's2', name: 'Tomato Omelette', cats: ['nonveg'], ing: [['egg', '3'], ['tomato', '1 medium, chopped'], ['onion', '½, chopped'], ['salt', 'a pinch'], ['oil', '1 tsp']], steps: 'Beat eggs with salt.\nFry onion and tomato 2 minutes.\nPour eggs over; cook on low until set.\nFold and serve.', link: '', notes: '' },
-    { id: 's3', name: 'Simple Tomato Pasta', cats: ['noodles'], ing: [['pasta', '200 g'], ['tomato', '3 large, chopped'], ['garlic', '3 cloves'], ['olive oil', '2 tbsp'], ['salt', '1 tsp'], ['chilli flakes', '½ tsp']], steps: 'Boil pasta in salted water 9–10 minutes.\nSauté garlic in oil 30 seconds.\nAdd tomato, salt, chilli; cook 8 minutes.\nToss pasta in the sauce.', link: '', notes: '' },
-    { id: 's4', name: 'Dal Tadka', cats: ['dal'], ing: [['toor dal', '1 cup'], ['turmeric', '½ tsp'], ['salt', '1 tsp'], ['onion', '1, chopped'], ['tomato', '1, chopped'], ['garlic', '4 cloves'], ['cumin seeds', '1 tsp'], ['ghee', '1 tbsp']], steps: 'Pressure cook dal with turmeric, salt, 3 cups water for 4 whistles.\nHeat ghee; add cumin and garlic.\nAdd onion and tomato; cook until soft.\nMix into dal; simmer 5 minutes.', link: '', notes: '' },
+    { id: 's1', name: 'Egg Fried Rice', serves: 2, cats: ['rice', 'nonveg'], ing: [['rice', '2 cups cooked'], ['egg', '2'], ['onion', '1 small, chopped'], ['soy sauce', '1 tbsp'], ['oil', '1 tbsp'], ['salt', '½ tsp']], steps: 'Heat oil in a pan.\nSauté onion for 2 minutes.\nPush aside, scramble the eggs.\nAdd rice, soy sauce and salt; toss 3 minutes.', link: '', notes: 'Day-old rice works best.' },
+    { id: 's2', name: 'Tomato Omelette', serves: 2, cats: ['nonveg'], ing: [['egg', '3'], ['tomato', '1 medium, chopped'], ['onion', '½, chopped'], ['salt', 'a pinch'], ['oil', '1 tsp']], steps: 'Beat eggs with salt.\nFry onion and tomato 2 minutes.\nPour eggs over; cook on low until set.\nFold and serve.', link: '', notes: '' },
+    { id: 's3', name: 'Simple Tomato Pasta', serves: 2, cats: ['noodles'], ing: [['pasta', '200 g'], ['tomato', '3 large, chopped'], ['garlic', '3 cloves'], ['olive oil', '2 tbsp'], ['salt', '1 tsp'], ['chilli flakes', '½ tsp']], steps: 'Boil pasta in salted water 9–10 minutes.\nSauté garlic in oil 30 seconds.\nAdd tomato, salt, chilli; cook 8 minutes.\nToss pasta in the sauce.', link: '', notes: '' },
+    { id: 's4', name: 'Dal Tadka', serves: 4, cats: ['dal'], ing: [['toor dal', '1 cup'], ['turmeric', '½ tsp'], ['salt', '1 tsp'], ['onion', '1, chopped'], ['tomato', '1, chopped'], ['garlic', '4 cloves'], ['cumin seeds', '1 tsp'], ['ghee', '1 tbsp']], steps: 'Pressure cook dal with turmeric, salt, 3 cups water for 4 whistles.\nHeat ghee; add cumin and garlic.\nAdd onion and tomato; cook until soft.\nMix into dal; simmer 5 minutes.', link: '', notes: '' },
   ];
 
   /* ---------- pre-built Tamil Nadu recipes ----------
@@ -252,15 +252,96 @@ window.addEventListener('error', (e) => {
   // Things that are never planned as a main meal (sides plus gravies/liquids served with a main)
   const NON_MAIN_RE = /podimas|kalakki|bhurji|omelet|poriyal|\bfry\b|roast|varuval|chukka|thokku|pachadi|raita|kosumalli|kootu|molagootal|mulagootal|masiyal|rasam|soup|chutney|thogayal|thuvaiyal|pickle|oorugai|kurma|salna|sagu|potato masala|tiffin sambar|paruppu \(plain|kola urundai|sundal|payasam|kanji|milagai podi/;
   const SIDE_OWN = ['sweet', 'drinks', 'chutney', 'salad'];
-  const TN_RECIPES = TN_RAW.map((r, i) => ({
-    id: 'tn' + String(i + 1).padStart(3, '0'),
-    name: r[0],
-    cats: (SIDE_RE.test(r[0].toLowerCase()) && !r[1].split(',').some((c) => SIDE_OWN.includes(c)) ? r[1].split(',').filter((c) => c !== 'curry').concat('side') : r[1].split(',')),
-    ing: r[2].split(';').map((x) => { const p = x.split('|'); return [p[0].trim(), (p[1] || '').trim()]; }),
-    steps: r[3].split('~').join('\n'),
-    link: '',
-    notes: r[4] || '',
-  }));
+  /* ---------- clearer methods for the pre-built recipes ----------
+     Format: recipe number in TN_RAW (1 = first) : ['extra ingredient|amount;…' (added if missing), 'step~step~…'].
+     Amounts written inside { } are recalculated when you pick a different number of people. */
+  const TN_FIX = {
+    10: ['', "Dry roast {1 cup} rava on low heat for 4–5 minutes until fragrant and a shade darker; set aside.~Heat {2 tbsp} oil. Add mustard seeds, urad dal and chana dal; fry about 1 minute until the dals turn golden.~Add curry leaves, chilli, ginger and onion; sauté 2–3 minutes until the onion is soft.~Pour in {2½ cups} hot water, add salt and bring to a rolling boil.~Reduce the heat to low. Add the rava in a thin stream with one hand while stirring constantly with the other, so no lumps form.~Cover and cook 3 minutes, then switch off and rest 2 minutes. Fluff with a fork."],
+    11: ['', "Roast {1½ cups} vermicelli in a teaspoon of oil on low heat, stirring, for 3–4 minutes until light golden; set aside.~Heat {2 tbsp} oil. Add mustard seeds, urad dal and curry leaves; fry until the dal turns golden.~Add onion, chilli and carrot; sauté 3 minutes until the onion is soft.~Add {2 cups} water and salt; bring to a boil.~Add the roasted vermicelli, stir once, cover and cook on low 4–5 minutes until all the water is absorbed. Fluff gently with a fork."],
+    12: ['', "Mix {2 cups} idiyappam flour, salt and oil in a bowl.~Add {2 cups} just-boiled water a little at a time, stirring with a spoon at first because it is hot. Knead while warm into a soft, smooth dough. If it feels crumbly, add 1–2 tablespoons more hot water.~Fill the idiyappam press with the warm dough and press circles onto greased idli plates.~Steam 8–10 minutes until cooked through."],
+    18: ['water (for dough)|½ cup;water (for masala)|1 cup', "Mix {2 cups} wheat flour with salt and a spoon of oil. Add about {½ cup} water a little at a time and knead into a stiff dough. Rest 15 minutes.~Roll into small rounds about 4 inches wide. Deep fry in hot oil, gently pressing so each poori puffs, about 30 seconds per side. Drain.~For the masala, temper mustard, curry leaves and chilli in oil. Add onion and cook until soft, then add turmeric.~Add the mashed potato and {1 cup} water; simmer 5 minutes to a loose, spoonable masala.~Serve hot with the pooris."],
+    19: ['water|1¼ cups', "Dry roast {1 cup} rice flour on low heat for 3 minutes until it loses its raw smell.~Boil {1¼ cups} water with salt and a few drops of oil. Reduce the heat, add the flour all at once and stir to a soft dough. Cover 5 minutes, then knead while still warm until smooth.~Pinch off pieces and press with your fingers into small ovals.~Steam 10 minutes.~Temper mustard, dals, chilli, curry leaves and coconut; toss the steamed pieces in it for 1 minute."],
+    29: ['', "Boil {2½ cups} water with salt and ghee in a heavy pan.~Reduce to low. Add {1 cup} ragi flour in the centre as a mound; do not stir. Cover and cook 2–3 minutes.~Stir hard with a wooden spoon, pressing out lumps, for 3–4 minutes until smooth, glossy and leaving the sides of the pan.~Wet your palms and shape into balls.~Serve hot with kuzhambu or sambar."],
+    30: ['', "Heat 1 tablespoon of the ghee; fry cashews and raisins until golden; set aside.~Roast {1 cup} rava in 2 tablespoons ghee on low heat for 4–5 minutes until fragrant, without browning.~In another pan bring {2 cups} water to a boil with the colour. Pour it slowly into the rava, stirring, and cook on low 3–4 minutes until absorbed.~Add {1 cup} sugar. The mixture turns loose; keep stirring and add the remaining ghee a spoonful at a time. Cook 5–6 minutes until it leaves the sides of the pan.~Stir in cardamom and the fried nuts."],
+    39: ['water|2½ cups', "Wash {2 cups} rice and soak for 20 minutes.~Heat oil and ghee in a pressure cooker. Fry the whole spices, then the shallots for 6–8 minutes until golden.~Add ginger garlic paste and green chilli; fry 2 minutes. Add mint, coriander, pepper, fennel, mutton, curd and salt; stir 5 minutes.~Close and pressure cook for 5–6 whistles until the mutton is tender.~Open, add {2½ cups} water and bring to a boil. The liquid should taste slightly salty; adjust salt.~Add the drained rice, cover and cook on low 15–18 minutes until the rice is done.~Rest 10 minutes before opening; mix gently."],
+    41: ['water|2½ cups', "Wash {2 cups} basmati rice and soak for 20 minutes.~Make slits in the boiled eggs; fry lightly in a spoon of oil with a pinch of chilli powder and salt until golden. Set aside.~Heat oil and ghee; fry the onion until golden. Add ginger garlic paste, mint and tomato; cook 5 minutes until mushy.~Add curd, biryani masala, chilli powder and salt; cook until the oil separates.~Add {2½ cups} water and bring to a boil. Add the drained rice and cook on high until the water level drops to the level of the rice, about 5–7 minutes.~Arrange the eggs on top, cover tightly and cook on the lowest heat (dum) for 10 minutes. Rest 5 minutes, then fluff."],
+    48: ['water (for dal)|3 cups;tamarind extract|1 cup;water (for sambar)|1½ cups', "Wash {1 cup} toor dal and pressure cook with turmeric, a few drops of oil and {3 cups} water for 4–5 whistles until mushy. Mash well.~Soak the tamarind in hot water for 10 minutes, then squeeze and strain to get {1 cup} thick extract.~In a pot boil the vegetables, onion and tomato with the tamarind extract, {1½ cups} water, sambar powder and salt for 10–12 minutes, until the vegetables are tender and the raw smell of tamarind is gone.~Add the mashed dal and simmer 10 minutes. It should pour like thin porridge; add hot water if too thick.~Heat oil; temper mustard, fenugreek, chilli, curry leaves and asafoetida. Pour into the sambar and garnish with coriander."],
+    49: ['water (for dal)|2½ cups;tamarind extract|½ cup;water (for sambar)|1 cup', "Wash {½ cup} moong dal and {¼ cup} toor dal; pressure cook with turmeric and {2½ cups} water for 3–4 whistles until very soft. Mash.~Soak the tamarind in warm water, then squeeze and strain to get {½ cup} extract.~Cook the onion and tomato with the tamarind extract, {1 cup} water, sambar powder and salt for 8 minutes.~Mix in the mashed dal and simmer 5 minutes. Add hot water until it is thin and pourable.~Temper mustard and curry leaves in hot oil; pour over."],
+    50: ['water (for dal)|3 cups;tamarind extract|1 cup;water (for sambar)|1 cup;water (for grinding)|¼ cup', "Dry roast chilli, coriander seeds, chana dal and fenugreek on low heat for 2–3 minutes; add the coconut for the last minute. Cool, then grind with {¼ cup} water to a smooth paste.~Wash {1 cup} toor dal and pressure cook with turmeric and {3 cups} water for 4–5 whistles. Mash.~Soak the tamarind in hot water, then squeeze and strain to get {1 cup} extract. Boil the vegetables and onion in it with {1 cup} water and salt for 10 minutes until tender.~Add the ground paste and the mashed dal; simmer 8–10 minutes. Add hot water if too thick.~Heat oil; temper mustard and curry leaves; pour on."],
+    51: ['water|3 cups', "Soak the tamarind in ½ cup warm water for 10 minutes; squeeze and strain.~In a pot combine the crushed tomato, tamarind extract, {3 cups} water, salt, rasam powder, and the garlic crushed with the pepper. Boil 8–10 minutes until the raw smell goes.~Mash {¼ cup} cooked dal with a little of its water, add it and heat until the rasam rises in froth. Do not boil hard.~Heat ghee; temper mustard, cumin, chilli and curry leaves; pour in and garnish with coriander."],
+    52: ['tamarind extract|½ cup;water|2 cups', "Coarsely crush the pepper, cumin and garlic.~Boil {½ cup} tamarind extract with the tomato, turmeric, salt and {2 cups} water for 6–8 minutes.~Add the crushed mix and {½ cup} dal water; bring to a froth and switch off.~Heat ghee; temper mustard and curry leaves; pour on."],
+    54: ['tamarind extract|½ cup;water|2 cups', "Crush the garlic with the pepper and cumin.~Boil {½ cup} tamarind extract with the tomato, rasam powder, salt and {2 cups} water for 6–8 minutes.~Add the crushed mix and {½ cup} dal water; heat until frothy. Do not boil hard.~Heat ghee; temper mustard and curry leaves; pour over."],
+    55: ['water (to cook dal)|1 cup;water|2 cups', "Wash {¼ cup} toor dal and pressure cook with {1 cup} water until very soft, about 3 whistles.~Mash it with the tomato, turmeric, rasam powder and salt, then add {2 cups} water.~Boil 5 minutes.~Heat ghee; temper mustard, cumin, garlic and curry leaves; pour in and garnish with coriander."],
+    63: ['water (for tamarind)|2½ cups', "Soak the tamarind in {2½ cups} hot water for 15 minutes. Squeeze and strain to get a thick extract.~Heat sesame oil; fry mustard, fenugreek and curry leaves. Add sundakkai (or brinjal), onion and garlic; fry 4–5 minutes until golden.~Add sambar powder and turmeric; stir for 30 seconds.~Pour in the tamarind extract, add salt and boil on medium heat 15–20 minutes until thick and the oil floats on top.~Add jaggery."],
+    64: ['water (for tamarind)|2½ cups', "Soak the tamarind in {2½ cups} hot water for 15 minutes; squeeze and strain.~Heat sesame oil; fry mustard, fenugreek, curry leaves, shallots and tomato for 5 minutes until soft.~Add sambar powder and turmeric; stir 30 seconds. Pour in the tamarind extract and add salt.~Simmer 15–20 minutes until the oil separates.~Mix {1 tsp} rice flour with 2 tablespoons water and stir it in to thicken. Add jaggery; simmer 2 minutes."],
+    65: ['water|¾ cup', "Grind coconut, green chilli and cumin with {¼ cup} water to a smooth paste.~Cook the vegetables with {½ cup} water and a pinch of salt for 8–10 minutes until tender.~Whisk the curd with the rice flour, ground paste, turmeric and salt until smooth. Pour over the vegetables.~Simmer on the lowest heat for 5–6 minutes, stirring, until it just starts to froth. Do not boil hard or it may split.~Heat coconut oil; temper mustard, fenugreek, chilli and curry leaves; pour on."],
+    66: ['water (for tamarind)|2½ cups', "Soak the tamarind in {2½ cups} hot water for 15 minutes; squeeze and strain.~Heat sesame oil; fry mustard, fenugreek and curry leaves. Add shallots and garlic; fry 4–5 minutes until golden.~Add tomato and kuzhambu milagai thool; cook 3 minutes until soft.~Pour in the tamarind extract, add turmeric and salt; simmer 15–20 minutes until thick and the oil rises. Add jaggery."],
+    67: ['water (for tamarind)|1½ cups;water (for grinding)|¼ cup', "Dry roast pepper, coriander seeds, dal, chilli and cumin on low heat for 3 minutes. Cool and grind with {¼ cup} water to a smooth paste.~Soak the tamarind in {1½ cups} hot water; squeeze and strain.~Heat sesame oil; fry mustard, curry leaves and shallots for 3–4 minutes. Add the tamarind extract, ground paste and salt.~Simmer 10 minutes until thick."],
+    68: ['water (for tamarind)|2 cups', "Dry roast chilli, coriander seeds, dal, peanuts and sesame on low heat for 3 minutes, adding the coconut at the end. Cool and grind to a coarse powder.~Slit the brinjals into quarters, keeping the stem end joined. Stuff each with the masala, saving the rest.~Heat sesame oil; fry mustard, curry leaves and onion until soft. Add the brinjals, cover and cook on low for 8 minutes, turning once.~Soak the tamarind in {2 cups} hot water; squeeze and strain. Add the extract, remaining masala, turmeric, salt and jaggery.~Simmer 12–15 minutes until the brinjals are soft and the gravy is thick."],
+    69: ['water (to cook dal and brinjal)|1½ cups;water (for tamarind)|1 cup', "Cook {½ cup} toor dal and the chopped brinjal together with {1½ cups} water until very soft, about 4 whistles. Mash lightly.~Soak the tamarind in {1 cup} hot water; squeeze and strain.~Boil the tamarind extract with rasavangi powder, turmeric and salt for 8 minutes.~Add the cooked brinjal and dal; simmer 5 minutes.~Heat oil; temper mustard and curry leaves; pour on."],
+    70: ['water (to cook dal)|1½ cups;water (for tamarind)|1½ cups', "Dry roast chilli, coriander seeds and chana dal; add the coconut at the end. Cool and grind to a paste with a little water.~Cook {½ cup} toor dal in {1½ cups} water until soft; mash.~Soak the tamarind in {1½ cups} hot water; squeeze and strain. Boil the bitter gourd in the extract with salt and turmeric for 10 minutes until tender.~Add the dal and the ground paste; simmer 5–8 minutes.~Heat oil; temper mustard and curry leaves; pour on."],
+    71: ['water (for tamarind)|2 cups', "Heat oil; temper mustard and curry leaves. Add onion and tomato; sauté 5 minutes until soft.~Soak the tamarind in {2 cups} hot water; squeeze and strain.~Add the beans, sambar powder, salt and the tamarind extract; cook 15–20 minutes until the beans are tender.~Grind the coconut with 2 tablespoons water, add it and simmer 5 minutes."],
+    72: ['water (for tamarind)|2½ cups', "Soak the tamarind in {2½ cups} hot water for 15 minutes; squeeze and strain.~Heat sesame oil; fry mustard, fenugreek, curry leaves and peeled garlic for 4–5 minutes until golden.~Add sambar powder and turmeric; stir 30 seconds. Pour in the tamarind extract and add salt.~Simmer 15–20 minutes until thick and the oil floats. Add jaggery."],
+    73: ['water|½ cup', "Heat coconut oil; sauté the whole spices, onion, chilli and ginger for 4 minutes until soft.~Add the vegetables, salt and {½ cup} water; cover and cook 10 minutes until tender.~Pour in {1½ cups} coconut milk and warm gently for 2–3 minutes without boiling."],
+    74: ['water|¼ cup', "Cook the vegetables with salt, turmeric and {¼ cup} water, covered, for 10–12 minutes until just tender. Keep them firm.~Grind coconut, chilli and cumin coarsely, using as little water as possible.~Add the coconut mix to the vegetables and cook 2 minutes.~Stir in the curd and warm through on low heat. Do not boil.~Finish with raw coconut oil and curry leaves."],
+    75: ['water|1¼ cups', "Grind coconut, fennel, poppy seeds, cashew and chilli with {¼ cup} water to a smooth paste.~Heat oil; sauté the whole spices, onion, ginger garlic paste and tomato for 6–8 minutes until soft. Add turmeric, chilli powder and salt.~Add the vegetables and {1 cup} water; cover and cook 10 minutes until tender.~Stir in the paste and simmer 8–10 minutes."],
+    77: ['water|¼ cup', "Heat oil; temper mustard, chana dal and curry leaves.~Add onion, chilli and ginger; cook 4–5 minutes until soft. Add turmeric.~Add the mashed potato, salt and {¼ cup} water; mix well and cook 3 minutes.~Garnish with coriander."],
+    80: ['water|2 tbsp', "Heat oil; temper mustard, urad dal and chilli until the dal turns golden. Add curry leaves and onion; sauté 3 minutes.~Add the chopped beans and salt. Sprinkle {2 tbsp} water, cover and cook on low 8–10 minutes until tender.~Mix in the coconut and cook 1 minute, uncovered."],
+    93: ['water|1 cup', "Dry roast chilli, coriander seeds, pepper, fennel, poppy seeds and coconut on low heat for 3–4 minutes; cool and grind to a fine paste with a few spoons of water.~Heat oil; fry the whole spices, curry leaves and onion for 6–8 minutes until golden. Add ginger garlic paste and tomato; cook until soft.~Add the chicken, turmeric and salt; cook 5 minutes.~Add the masala paste and {1 cup} water; cover and simmer 20–25 minutes until the chicken is tender and the oil floats."],
+    98: ['water|1¾ cups', "Heat sesame oil; fry fennel, curry leaves, shallots and ginger garlic paste for 4 minutes.~Add tomato, chicken, chilli powder, coriander powder, turmeric and salt; cook covered 5 minutes.~Grind the coconut with the pepper and {¼ cup} water; add it with {1½ cups} water.~Pressure cook 8–10 whistles until tender (country chicken takes longer). Simmer uncovered to thicken."],
+    99: ['water|1½ cups', "Heat sesame oil; fry fennel, curry leaves, shallots and ginger garlic paste for 4 minutes.~Add tomato, mutton, chilli powder, coriander powder, turmeric and salt. Add {1½ cups} water and pressure cook 6–7 whistles until the mutton is tender.~Grind the coconut to a paste with a little water; add it and simmer 10 minutes until the gravy thickens."],
+    102: ['water (for tamarind)|2 cups', "Soak the tamarind in {2 cups} hot water for 15 minutes; squeeze and strain.~Heat sesame oil; fry mustard, fenugreek, curry leaves, shallots and garlic for 4 minutes. Add tomato and cook until soft.~Add chilli powder, coriander powder, turmeric, salt and the tamarind extract; boil 12–15 minutes until the oil separates.~Add the fish and simmer 8 minutes, swirling the pan instead of stirring so the pieces stay whole."],
+    106: ['water|½ cup', "Heat oil; fry fennel, curry leaves and onion for 5 minutes. Add ginger garlic paste and tomato; cook until soft.~Add chilli powder, turmeric, the crab, salt and {½ cup} water; cover and cook 10 minutes.~Grind coconut and pepper to a paste; add it and simmer 5–8 minutes until thick."],
+    107: ['water (for tamarind)|1½ cups', "Soak the tamarind in {1½ cups} hot water; squeeze and strain.~Heat oil; fry fennel, curry leaves, onion and tomato for 6–8 minutes until soft.~Add chilli powder, coriander powder, turmeric and salt; stir 1 minute. Pour in the tamarind extract and simmer 10 minutes until thick.~Add the halved boiled eggs and simmer 5 minutes."],
+    117: ['water|¾ cup', "Mix {2 cups} rice flour, urad dal flour, butter, cumin, sesame and salt.~Add about {¾ cup} water a little at a time and knead into a soft, smooth dough that does not stick. Add more only a spoon at a time.~Fill the murukku mould and press the dough straight into hot oil.~Fry on medium heat, turning once, until the sizzling almost stops. Drain."],
+    118: ['water|⅓ cup', "Mix the flours, soaked dal, butter, chilli powder, curry leaves, asafoetida and salt.~Add about {⅓ cup} water, a spoon at a time, and knead into a stiff dough.~Make small balls, press them into thin discs on a plastic sheet and prick with a fork.~Deep fry on medium heat 3–4 minutes until crisp and golden. Drain."],
+    119: ['water|½ cup', "Mix the flours, butter, cumin, coconut and salt.~Add about {½ cup} water a spoon at a time and make a firm, smooth dough.~Roll into small marble-sized balls and prick each lightly with a toothpick.~Fry on low heat 6–8 minutes until the sizzling stops and they are golden. Drain."],
+    120: ['water|½ cup', "Mix the flours, butter, chilli powder, asafoetida and salt.~Add about {½ cup} water a little at a time and knead into a soft dough.~Press through the ribbon plate into hot oil.~Fry on medium heat until the sizzling stops and the pakoda is crisp. Drain."],
+    126: ['water|1 tbsp', "Mix the sliced onion with salt and rest 10 minutes until it releases water.~Add the besan, rice flour, chilli, ginger, curry leaves and {1 tbsp} water. Mix to a thick, crumbly coating that just holds the onion together.~Drop small bunches into hot oil and fry on medium heat 3–4 minutes until crisp and golden. Drain."],
+    133: ['water|2 tbsp', "Rub the ghee into the besan, rice flour, chilli powder and salt. Mix in the onion, chilli and curry leaves.~Sprinkle {2 tbsp} water and mix to a loosely bound, crumbly dough.~Press thin strands through the plate into hot oil and fry until crisp and golden. Drain."],
+    134: ['', "Boil {¾ cup} jaggery with {3 tbsp} water until it thickens; strain. Keep cooking until a drop in water forms a soft ball.~Add {1 cup} roasted peanuts, ghee and cardamom; stir.~Shape into balls while warm, greasing your palms."],
+    135: ['water (to cook)|2½ cups;water (for jaggery)|¼ cup', "Dry roast {¼ cup} moong dal until fragrant. Wash it with {½ cup} raw rice.~Cook the rice and dal with {2½ cups} water and the milk until very soft and mushy, about 4 whistles in a cooker.~Melt {1 cup} jaggery with {¼ cup} water; strain.~Add the jaggery syrup to the cooked rice and cook on low 8–10 minutes until thick. Add 2 tablespoons ghee and the cardamom.~Fry cashews and raisins in the remaining ghee; stir in."],
+    139: ['water|1½ cups', "Wash the sago and soak 20 minutes. Boil {½ cup} sago in {1½ cups} water, stirring often, for 10–12 minutes until translucent.~Add {3 cups} milk and simmer 10 minutes until creamy.~Add sugar, cardamom and nuts fried in ghee."],
+    143: ['', "Roast {1 cup} wheat flour in {¼ cup} ghee on low heat for 8–10 minutes until aromatic and golden.~Boil {1 cup} sugar with {1½ cups} water to make a syrup; keep it hot.~Pour the syrup into the flour slowly, stirring constantly to avoid lumps.~Cook on low, adding the remaining ghee a spoonful at a time, for 8–10 minutes until it thickens and the ghee separates. Add cardamom and cashews."],
+    148: ['water|¼ cup', "Melt {¾ cup} jaggery with {¼ cup} water. Strain and boil until a drop in cold water turns brittle and snaps.~Quickly add {1 cup} roasted peanuts, ghee and cardamom; mix.~Pour onto a greased plate, spread thin and cut into pieces while warm."],
+    149: ['hot water|1 cup', "For the filling, cook {1 cup} coconut with {¾ cup} melted jaggery and cardamom for 8–10 minutes until thick and dry (the pooranam). Cool.~Boil {1 cup} water with ghee and salt. Add {1 cup} rice flour all at once, stir, cover 5 minutes, then knead while warm into a smooth dough.~Shape small cups, fill with pooranam and seal.~Steam 10 minutes."],
+    159: ['water|½ cup', "Grind the coconut, roasted gram, chilli, ginger and salt with {½ cup} water to a smooth, spoonable chutney; add a little more water for a thinner one.~Heat oil; temper mustard, urad dal, chilli and curry leaves; pour on top."],
+    162: ['water|¼ cup', "Grind the mint, coriander, chilli, coconut, roasted gram and ginger with {¼ cup} water to a smooth paste.~Add salt and lemon juice; mix."],
+    176: ['', "Crush the ginger, chilli and curry leaves lightly.~Whisk {1 cup} curd with {3 cups} water, salt and asafoetida until smooth.~Add the crushed mix and coriander. Serve chilled, with or without the bits."],
+    177: ['', "Dissolve {½ cup} jaggery in {3 cups} water; strain.~Add the dry ginger, cardamom, pepper and lemon juice; stir well. Serve cool."],
+    178: ['', "Mix {3 tbsp} nannari syrup, {1 tbsp} lemon juice and {1 cup} cold water.~Add the soaked seeds and ice. Stir and serve."],
+    180: ['', "Squeeze the lemons. Dissolve {4 tbsp} sugar and a pinch of salt in {3 cups} cold water.~Add the lemon juice and adjust the sweetness. Chill with mint."],
+    183: ['', "Mix {2 tbsp} ragi flour with {½ cup} cold water into a smooth paste with no lumps.~Add another {½ cup} water and cook on low heat, stirring, for 5–6 minutes until it thickens and the raw smell goes.~Add milk, jaggery and cardamom; mix and serve warm."],
+    189: ['water|¼ cup', "Cook the mango pieces with turmeric, salt, chilli and {¼ cup} water for 5–6 minutes until soft.~Add the jaggery; cook 4–5 minutes until thick.~Heat oil; temper mustard and dry chilli; pour over."],
+    198: ['water (for tamarind)|2½ cups', "Fry the fenugreek on low heat until reddish-brown; keep half aside.~Soak the tamarind in {2½ cups} hot water for 15 minutes; squeeze and strain.~Temper mustard, curry leaves, shallots and garlic in oil for 4 minutes.~Add sambar powder, turmeric, the tamarind extract and salt; simmer 15–20 minutes until the oil rises.~Add jaggery."],
+    200: ['water|1 cup', "Heat oil; sauté the onion, ginger garlic paste and tomato for 6 minutes until soft. Add chilli powder and salt.~Add the peas and {1 cup} water; cover and cook 10 minutes until tender.~Grind coconut, fennel and chilli with a little water; add it and simmer 5 minutes."],
+    201: ['water (for tamarind)|2½ cups', "Fry the vathal in oil on low heat until dark brown and crisp; set aside.~Soak the tamarind in {2½ cups} hot water for 15 minutes; squeeze and strain.~Add mustard, fenugreek, curry leaves and sambar powder to the oil; stir 30 seconds.~Add the tamarind extract and salt; boil 15–20 minutes until the oil floats. Return the vathal, add jaggery and simmer 3 minutes."],
+    203: ['water|1¼ cups', "Grind coconut, fennel, poppy seeds and chilli with {¼ cup} water to a smooth paste.~Heat oil; sauté the whole spices, onion, ginger garlic paste and tomato for 6 minutes until soft.~Add the vegetables, turmeric, salt and {1 cup} water; cover and cook 12 minutes until tender.~Stir in the paste and simmer 5 minutes."],
+    205: ['water (for tamarind)|2½ cups', "Soak and grind the dals with chilli, fennel and salt to a coarse paste, using very little water. Shape into small balls and steam 12–15 minutes.~Soak the tamarind in {2½ cups} hot water; squeeze and strain.~Heat oil; sauté the onion and tomato 5 minutes. Add sambar powder, the tamarind extract and salt; simmer 10 minutes to a kuzhambu.~Gently drop in the steamed balls and simmer 5 minutes; temper with mustard and curry leaves."],
+  };
+  // People each pre-built recipe is written for (4 unless listed here).
+  const TN_SERVES = { 178: 1, 180: 3, 183: 1 };
+  const TN_FIXED = new Map(); // id -> { old, steps, extra } so notebooks that already hold the old text can be upgraded
+  const TN_RECIPES = TN_RAW.map((r, i) => {
+    const id = 'tn' + String(i + 1).padStart(3, '0'), fx = TN_FIX[i + 1];
+    const ing = r[2].split(';').map((x) => { const p = x.split('|'); return [p[0].trim(), (p[1] || '').trim()]; });
+    const extra = fx && fx[0] ? fx[0].split(';').map((x) => { const p = x.split('|'); return [p[0].trim(), (p[1] || '').trim()]; }) : [];
+    extra.forEach((e) => { if (!ing.some((x) => x[0].toLowerCase() === e[0].toLowerCase())) ing.push(e); });
+    const steps = (fx ? fx[1] : r[3]).split('~').join('\n');
+    if (fx) TN_FIXED.set(id, { old: r[3].split('~').join('\n'), steps, extra });
+    return {
+      id,
+      name: r[0],
+      cats: (SIDE_RE.test(r[0].toLowerCase()) && !r[1].split(',').some((c) => SIDE_OWN.includes(c)) ? r[1].split(',').filter((c) => c !== 'curry').concat('side') : r[1].split(',')),
+      ing,
+      steps,
+      serves: TN_SERVES[i + 1] || 4,
+      link: '',
+      notes: r[4] || '',
+    };
+  });
+  // How many people each built-in recipe is written for (used when a saved recipe has no number of its own).
+  const SERVES0 = new Map(SEED.concat(TN_RECIPES).map((r) => [r.id, r.serves]));
   // Add any pre-built recipe this notebook has not been offered yet. Remembers what was offered (data.offered),
   // so a recipe you delete does not come back, and recipes added in future updates appear automatically.
   function withPrebuilt(d) {
@@ -274,6 +355,15 @@ window.addEventListener('error', (e) => {
         else if (tnIds.has(r.id) && !sideIds.has(r.id) && r.cats.includes('side')) r.cats = r.cats.filter((c) => c !== 'side');
       });
       offered.add('migr:side2');
+    }
+    if (!offered.has('migr:steps3')) { // one-time: clearer methods (exact water amounts) for built-in recipes you have not edited
+      d.recipes.forEach((r) => {
+        const fx = TN_FIXED.get(r.id);
+        if (!fx || r.steps !== fx.old) return; // you changed this method yourself: leave it alone
+        r.steps = fx.steps;
+        fx.extra.forEach((e) => { if (!r.ing.some((x) => norm(x[0]) === norm(e[0]))) r.ing.push(e.slice()); });
+      });
+      offered.add('migr:steps3');
     }
     const fresh = TN_RECIPES.filter((r) => !offered.has(r.id));
     fresh.forEach((r) => { offered.add(r.id); if (!have.has(r.id)) d.recipes.push({ ...r, cats: r.cats.slice(), ing: r.ing.map((i) => i.slice()) }); });
@@ -347,6 +437,81 @@ window.addEventListener('error', (e) => {
     return [m[0].trim().slice(0, 60), m.slice(1).join(' - ').trim().slice(0, 60)];
   }).filter((i) => i[0]);
 
+
+  /* ---------- portions: recalculate amounts for any number of people ---------- */
+  const VF = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125, '⅜': 0.375, '⅝': 0.625, '⅞': 0.875 };
+  const NUMS = '\\d+\\s*[½¼¾⅓⅔⅛⅜⅝⅞]|\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d+(?:\\.\\d+)?|[½¼¾⅓⅔⅛⅜⅝⅞]';
+  const QTY_RE = new RegExp('^\\s*(' + NUMS + ')(?:\\s*(?:-|–|—|to)\\s*(' + NUMS + '))?(?![\\d/])\\s*([\\s\\S]*)$', 'i');
+  const FRAC8 = ['', '⅛', '¼', '⅜', '½', '⅝', '¾', '⅞'];
+  function parseNum(s) {
+    s = s.trim();
+    let m = s.match(/^(\d+)\s*([½¼¾⅓⅔⅛⅜⅝⅞])$/);
+    if (m) return +m[1] + VF[m[2]];
+    m = s.match(/^(\d+)\s+(\d+)\/(\d+)$/); if (m) return +m[1] + m[2] / m[3];
+    m = s.match(/^(\d+)\/(\d+)$/); if (m) return m[1] / m[2];
+    if (VF[s] !== undefined) return VF[s];
+    return parseFloat(s);
+  }
+  // count = true for things you count (eggs, onions, cloves): halves are precise enough
+  function fmtNum(v, count) {
+    if (v >= 10) return String(Math.round(v));
+    if (!count) {
+      const w = Math.floor(v), f = v - w, t = Math.round(f * 3);
+      if ((t === 1 || t === 2) && Math.abs(f - t / 3) < 0.04) return (w ? String(w) : '') + (t === 1 ? '⅓' : '⅔');
+    }
+    const step = count ? 2 : (v < 1 ? 8 : 4);
+    const n = Math.round(v * step), w = Math.floor(n / step), eighths = (n - w * step) * (8 / step);
+    return (w ? String(w) : '') + FRAC8[eighths] || '0';
+  }
+  // "2 cups cooked" x 1.5 -> "3 cups cooked";  "1 tsp" x 4 -> "1⅓ tbsp";  "a pinch" stays as it is
+  function scaleAmt(text, f) {
+    const m = QTY_RE.exec(String(text));
+    if (!m || f === 1) return text;
+    const a = parseNum(m[1]), b = m[2] ? parseNum(m[2]) : null;
+    if (!isFinite(a) || a <= 0 || (b !== null && !isFinite(b))) return text;
+    const um = /^(tsp|tbsp|cups?|kg|g|ml|l|litres?|liters?)(?![a-z])/i.exec(m[3]);
+    let unit = um ? um[1].toLowerCase() : '';
+    const after = um ? m[3].slice(um[0].length) : m[3];
+    // only switch unit when the new amount is easy to measure: whole or half tablespoons, whole quarter cups
+    const half = (x) => Math.abs(x * 2 - Math.round(x * 2)) < 0.03;
+    const quarter = (x) => Math.abs(x * 4 - Math.round(x * 4)) < 0.03;
+    const snap = (v) => (v >= 100 ? Math.round(v / 10) * 10 : v >= 20 ? Math.round(v / 5) * 5 : v);
+    const metric = unit === 'g' || unit === 'ml';
+    const ref = metric ? snap(a * f) : a * f;
+    let k = 1;
+    if (unit === 'tsp') { if (ref >= 3 && half(ref / 3)) { k = 1 / 3; unit = 'tbsp'; } }
+    else if (unit === 'tbsp') {
+      if (ref >= 4 && quarter(ref / 16)) { k = 1 / 16; unit = 'cup'; }
+      else if (ref < 1) { k = 3; unit = 'tsp'; }
+    } else if (/^cups?$/.test(unit)) {
+      // odd eighths of a cup (⅜, ⅝, ⅞) are hard to measure, so give them in tablespoons instead
+      const third = Math.abs(ref * 3 - Math.round(ref * 3)) < 0.06;
+      if (ref * 16 >= 1 && (ref < 0.25 || (ref < 1 && !quarter(ref) && !third && Math.abs(ref * 16 - Math.round(ref * 16)) < 0.3))) { k = 16; unit = 'tbsp'; }
+    }
+    else if (unit === 'g' && ref >= 1000) { k = 1 / 1000; unit = 'kg'; }
+    else if (unit === 'ml' && ref >= 1000) { k = 1 / 1000; unit = 'l'; }
+    const one = (x) => {
+      let v = x * f * k;
+      if (metric) v = snap(v);
+      return v < 0.06 ? null : fmtNum(v, !unit);
+    };
+    const sa = one(a), sb = b === null ? null : one(b);
+    if (sa === null) return 'a pinch' + (after || '');
+    const top = (b === null ? a : b) * f * k;
+    const num = sb === null || sb === sa ? sa : sa + '–' + sb;
+    if (um) {
+      if (/^cups?$/.test(unit)) unit = top <= 1 ? 'cup' : 'cups';
+      else if (/^lit(?:re|er)s?$/.test(unit)) unit = unit.replace(/s$/, '') + (top <= 1 ? '' : 's');
+      return num + ' ' + unit + after;
+    }
+    const rest = m[3].replace(/^(clove|sprig|bunch|stick|piece|slice|pod)(es|s)?(?![a-z])/i, (_, w) => (top <= 1 ? w : w + (/^bunch$/i.test(w) ? 'es' : 's')));
+    return num + (rest ? (/^[,;)]/.test(rest) ? '' : ' ') + rest : '');
+  }
+  // In a method step, an amount written like {2 cups} is recalculated for the chosen number of people.
+  const STEP_QTY = /\{([^{}]{1,40})\}/g;
+  const stepHtml = (x, f) => esc(x).replace(STEP_QTY, (_, q) => '<b class="qty">' + scaleAmt(q.trim(), f) + '</b>');
+  const stepPlain = (x) => x.replace(STEP_QTY, '$1');
+
   const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   function cleanRecipe(r) {
     if (!r || typeof r !== 'object') return null;
@@ -359,9 +524,11 @@ window.addEventListener('error', (e) => {
       ? CATS.map((c) => c.id).filter((id) => r.cats.includes(id))
       : guessCats(name);
     if (cats.includes('side')) cats = cats.filter((c) => c !== 'curry'); // a side dish is not a gravy
+    const id = str(r.id, 40) || 'r' + Math.random().toString(36).slice(2, 9);
+    const sv = Math.round(Number(r.serves));
+    const serves = sv >= 1 && sv <= 50 ? sv : (SERVES0.get(id) || 2);
     return {
-      id: str(r.id, 40) || 'r' + Math.random().toString(36).slice(2, 9),
-      name, cats, ing, steps: str(r.steps, 4000), link: safeUrl(str(r.link, 200)), notes: str(r.notes, 4000),
+      id, name, cats, ing, serves, steps: str(r.steps, 4000), link: safeUrl(str(r.link, 200)), notes: str(r.notes, 4000),
     };
   }
   function cleanPlan(p) {
@@ -407,11 +574,12 @@ window.addEventListener('error', (e) => {
   }
 
   /* ---------- state ---------- */
-  const state = { data: load(), tab: 'find', open: null, editId: null, q: '', cat: 'all', draft: null };
+  const state = { data: load(), tab: 'find', open: null, editId: null, q: '', cat: 'all', draft: null, portion: 2, portionFor: null };
   const view = $('#view');
 
   const draftFrom = (r) => ({
     name: r ? r.name : '',
+    serves: r ? String(r.serves) : '2',
     cats: r ? r.cats.slice() : [],
     ing: r ? r.ing.map((i) => i[0] + (i[1] ? ' - ' + i[1] : '')).join('\n') : '',
     steps: r ? r.steps : '', link: r ? r.link : '', notes: r ? r.notes : '',
@@ -485,7 +653,7 @@ window.addEventListener('error', (e) => {
     return f.map((r) => `<div class="dish tap" role="button" tabindex="0" data-act="open" data-v="${esc(r.id)}">
       <div>
         <div class="dishT">${esc(r.name)}</div>
-        <div class="dishS mu">${r.ing.length} ingredients${r.link ? '&nbsp;&nbsp;<span class="tag">Reel saved</span>' : ''}</div>
+        <div class="dishS mu">${r.ing.length} ingredients &middot; serves ${r.serves}${r.link ? '&nbsp;&nbsp;<span class="tag">Reel saved</span>' : ''}</div>
         ${ctags(r)}
       </div>
     </div>`).join('');
@@ -509,20 +677,59 @@ window.addEventListener('error', (e) => {
     <div id="list">${listHtml()}</div>`;
   }
 
+  /* ---------- recipe page: portions ---------- */
+  const PORTIONS = [1, 2, 3, 4, 5, 6, 8, 10];
+  const stepLines = (r) => r.steps.split('\n').filter((x) => x.trim());
+  const ingRows = (r, f) => r.ing.map((i) => `<div class="ing${has(state.data.pantry, i[0]) ? ' have' : ''}"><span class="in">${esc(i[0])}</span><span class="lead"></span>${i[1] ? `<span class="am">${esc(scaleAmt(i[1], f))}</span>` : ''}</div>`).join('');
+  const stepItems = (r, f) => stepLines(r).map((x, k) => `<li class="step"><span class="n">${k + 1}</span><p>${stepHtml(x, f)}</p></li>`).join('');
+  const people = (n) => (n === 1 ? 'person' : 'people');
+  const portionNote = (r) => (state.portion === r.serves
+    ? `Amounts are as written, for ${r.serves} ${people(r.serves)}.`
+    : `Recalculated from ${r.serves} ${people(r.serves)} to ${state.portion}. Taste and adjust salt, chilli and water at the end, as they do not always scale exactly.`);
+  function portionBox(r) {
+    const chips = [...new Set(PORTIONS.concat(r.serves))].sort((a, b) => a - b);
+    return `<div class="portion" id="portion">
+      <div class="pHead">
+        <span class="pLbl">Cooking for</span>
+        <div class="stepper" role="group" aria-label="Number of people">
+          <button type="button" class="stepB" data-act="pm" aria-label="One person fewer">&minus;</button>
+          <span class="pNum" id="pNum" aria-live="polite">${state.portion}</span>
+          <button type="button" class="stepB" data-act="pp" aria-label="One person more">+</button>
+        </div>
+        <span class="pLbl" id="pWord">${people(state.portion)}</span>
+      </div>
+      <div class="opts pChips" role="group" aria-label="Quick pick">${chips.map((n) => `<button type="button" class="opt${n === state.portion ? ' on' : ''}" data-act="pset" data-v="${n}" aria-pressed="${n === state.portion}">${n}</button>`).join('')}</div>
+      <p class="mu pNote" id="pNote">${esc(portionNote(r))}</p>
+    </div>`;
+  }
+  function setPortion(n) {
+    n = Math.max(1, Math.min(50, Math.round(n)));
+    if (!(n >= 1) || n === state.portion) return;
+    state.portion = n; updatePortion();
+  }
+  function updatePortion() {
+    const r = state.open && state.data.recipes.find((x) => x.id === state.open); if (!r) return;
+    const f = state.portion / r.serves;
+    const ib = $('#ingBox'); if (ib) ib.innerHTML = ingRows(r, f);
+    const sb = $('#stepsBox'); if (sb) sb.innerHTML = stepItems(r, f);
+    const num = $('#pNum'); if (num) num.textContent = state.portion;
+    const wd = $('#pWord'); if (wd) wd.textContent = people(state.portion);
+    const nt = $('#pNote'); if (nt) nt.textContent = portionNote(r);
+    view.querySelectorAll('[data-act="pset"]').forEach((b) => { const on = +b.dataset.v === state.portion; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  }
+
   function detailView(r) {
     const url = safeUrl(r.link);
-    const pantry = state.data.pantry;
-    const steps = r.steps.split('\n').filter((x) => x.trim());
+    const f = state.portion / r.serves;
     return `
       <button class="back" data-act="back">Back</button>
       <h1>${esc(r.name)}</h1>
       ${ctags(r)}
       ${url ? `<a class="btn solo" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open saved reel</a>` : ''}
       <h2 class="sec">Ingredients</h2>
-      <div class="menu mk">
-        ${r.ing.map((i) => `<div class="ing${has(pantry, i[0]) ? ' have' : ''}"><span class="in">${esc(i[0])}</span><span class="lead"></span>${i[1] ? `<span class="am">${esc(i[1])}</span>` : ''}</div>`).join('')}
-      </div>
-      ${steps.length ? `<h2 class="sec">Method</h2><ol class="steps">${steps.map((x, k) => `<li class="step"><span class="n">${k + 1}</span><p>${esc(x)}</p></li>`).join('')}</ol>` : ''}
+      ${portionBox(r)}
+      <div class="menu mk" id="ingBox">${ingRows(r, f)}</div>
+      ${stepLines(r).length ? `<h2 class="sec">Method</h2><ol class="steps" id="stepsBox">${stepItems(r, f)}</ol>` : ''}
       ${r.notes ? `<h2 class="sec">Notes</h2><div class="notes">${esc(r.notes)}</div>` : ''}
       <div class="row even">
         <button class="btn ghost" data-act="edit" data-v="${esc(r.id)}">Edit</button>
@@ -541,10 +748,15 @@ window.addEventListener('error', (e) => {
       <h1>${state.editId ? 'Edit recipe' : 'New recipe'}</h1>
       <p class="lede">Saw a reel? Save its link to find it again.</p>
       ${fld('Dish name', 'name', 'Paneer butter masala', false)}
+      <label class="label" for="f-serves">This recipe is written for (number of people)</label>
+      <input id="f-serves" class="narrow" data-k="serves" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="2" value="${esc(d.serves)}">
+      <p class="mu hint">Type every amount below for this many people. When you cook it for a different number of people later, all amounts are recalculated for you.</p>
       <span class="label" id="catLbl">Collections (pick one or more)</span>
       <div class="opts" role="group" aria-labelledby="catLbl">${CATS.map((c) => `<button type="button" class="opt${d.cats.includes(c.id) ? ' on' : ''}" data-act="toggleCat" data-v="${c.id}" aria-pressed="${d.cats.includes(c.id)}">${esc(c.label)}</button>`).join('')}</div>
-      ${fld('Ingredients (name - amount, one per line)', 'ing', 'onion - 2 medium\nsalt - 1 tsp', true)}
-      ${fld('Method (one step per line)', 'steps', 'Heat oil\nAdd onion…', true)}
+      ${fld('Ingredients (name - amount, one per line)', 'ing', 'onion - 2 medium\nsalt - 1 tsp\nwater - 2 cups', true)}
+      <p class="mu hint">Include water, oil and salt with amounts too, so nothing has to be guessed while cooking.</p>
+      ${fld('Method (one step per line)', 'steps', 'Heat {2 tbsp} oil, fry onion 3 minutes\nAdd {2 cups} water and boil 10 minutes…', true)}
+      <p class="mu hint">Be specific: say how much water, how long, and on what heat. Put amounts that change with the number of people inside curly brackets, like <b>{2 cups}</b> water. They are recalculated automatically.</p>
       ${fld('Reel / social link', 'link', 'https://instagram.com/reel/…', false, 'inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false"')}
       ${fld('Notes', 'notes', 'Tips, spice level…', true)}
       <div id="err" class="err" role="alert"></div>
@@ -745,6 +957,7 @@ window.addEventListener('error', (e) => {
     let r = state.open && state.data.recipes.find((x) => x.id === state.open);
     if (state.open && !r) { clearOpen(); r = null; }
     if (state.tab === 'add' && !state.draft) state.draft = draftFrom(state.editId ? state.data.recipes.find((x) => x.id === state.editId) : null);
+    if (r) { if (state.portionFor !== r.id) { state.portionFor = r.id; state.portion = r.serves; } } else state.portionFor = null;
     view.innerHTML = r ? detailView(r) : state.tab === 'find' ? findView() : state.tab === 'plan' ? planView() : state.tab === 'book' ? bookView() : state.tab === 'profile' ? '<h1>Profile</h1><div id="appbox"></div>' : formView();
     view.querySelectorAll('.fill').forEach((el) => { el.style.width = el.dataset.w + '%'; });
     document.querySelectorAll('#nav .navI').forEach((b) => b.classList.toggle('on', b.dataset.v === state.tab && !r));
@@ -767,11 +980,13 @@ window.addEventListener('error', (e) => {
     const fail = (m) => { err.textContent = m; err.scrollIntoView({ block: 'nearest' }); };
     const ing = parseIng(d.ing);
     if (!d.name.trim()) return fail('Please add a dish name.');
+    const serves = Math.round(Number(String(d.serves).trim()));
+    if (!(serves >= 1 && serves <= 50)) return fail('Enter how many people this recipe is written for (1 to 50).');
     if (!ing.length) return fail('Add at least one ingredient.');
     if (d.link.trim() && !safeUrl(d.link)) return fail('That link does not look valid.');
     const rec = {
       id: state.editId || 'r' + Date.now().toString(36),
-      name: d.name.trim().slice(0, 80), cats: CATS.map((c) => c.id).filter((id) => d.cats.includes(id)), ing, steps: d.steps.trim(), link: safeUrl(d.link), notes: d.notes.trim(),
+      name: d.name.trim().slice(0, 80), serves, cats: CATS.map((c) => c.id).filter((id) => d.cats.includes(id)), ing, steps: d.steps.trim(), link: safeUrl(d.link), notes: d.notes.trim(),
     };
     commit({
       ...state.data,
@@ -1083,10 +1298,11 @@ window.addEventListener('error', (e) => {
       out.push(['Heading1', r.name]);
       const cats = (r.cats || []).map(catLabel).filter(Boolean).join(', ');
       if (cats) out.push(['', cats]);
+      out.push(['', 'Serves ' + r.serves]);
       out.push(['Heading2', 'Ingredients']);
       r.ing.forEach(([n, q]) => out.push(['', '• ' + n + (q ? ': ' + q : '')]));
       const steps = String(r.steps || '').split('\n').filter((x) => x.trim());
-      if (steps.length) { out.push(['Heading2', 'Method']); steps.forEach((x, i) => out.push(['', (i + 1) + '. ' + x.trim()])); }
+      if (steps.length) { out.push(['Heading2', 'Method']); steps.forEach((x, i) => out.push(['', (i + 1) + '. ' + stepPlain(x.trim())])); }
       if (r.notes) out.push(['Heading2', 'Notes'], ['', r.notes]);
       if (r.link) out.push(['', r.link]);
     });
@@ -1163,6 +1379,9 @@ window.addEventListener('error', (e) => {
       case 'back': closeDetail(); break;
       case 'edit': state.editId = v; clearOpen(); state.tab = 'add'; state.draft = draftFrom(state.data.recipes.find((x) => x.id === v)); view.scrollTop = 0; render(); break;
       case 'delete': removeRecipe(v); break;
+      case 'pm': setPortion(state.portion - 1); break;
+      case 'pp': setPortion(state.portion + 1); break;
+      case 'pset': setPortion(+v); break;
       case 'save': save(); break;
       case 'cat': state.cat = v; render(); break;
       case 'toggleCat': {
