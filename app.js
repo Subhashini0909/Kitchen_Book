@@ -523,6 +523,7 @@ window.addEventListener('error', (e) => {
     kurma: (r, n) => r.cats.includes('curry') && isVeg(r) && /kurma|salna/.test(n),
     kuzhambu: (r, n) => r.cats.includes('curry') && isVeg(r) && /kuzhambu|kulambu/.test(n) && !/thengai paal/.test(n),
     mor: (r, n) => /^mor kuzhambu/.test(n),
+    rasam: (r, n) => r.cats.includes('dal') && !r.cats.includes('nonveg') && /rasam/.test(n),
     dal: (r, n) => /^paruppu \(plain/.test(n),
     avial: (r, n) => /^avial/.test(n),
     raita: (r, n) => r.cats.includes('salad') && !r.cats.includes('sweet') && /pachadi|raita/.test(n),
@@ -533,10 +534,12 @@ window.addEventListener('error', (e) => {
   // what goes with a dish, by slot: [role, role, ...]
   function mealRoles(slot, r) {
     const n = norm(r.name), rice = r.cats.includes('rice');
+    // a rice dish or a gravy picked for breakfast / dinner is still eaten as a rice meal
+    if (slot !== 'l' && ((rice && !/pongal|kali\b/.test(n)) || (r.cats.includes('curry') && !rice && !r.cats.includes('tiffin')))) slot = 'l';
     if (slot === 'l') {
-      if (!rice) return ['rice', 'poriyal', 'fry'];                          // gravy day: rice + gravy + 2 sides
+      if (!rice) return /kuzhambu|kulambu|sambar/.test(n) ? ['rice', 'poriyal', 'fry'] : ['rice', 'rasam', 'poriyal'];  // gravy day: rice + gravy + sides
       if (/kali\b/.test(n)) return ['kuzhambu', 'poriyal'];
-      if (/curd rice|thayir/.test(n)) return ['poriyal', 'pickle'];
+      if (/curd rice|thayir/.test(n)) return ['fry', 'pickle'];
       if (/chicken|mutton|egg/.test(n)) return ['raita', 'salad'];
       if (/biryani|pulao|kuska|ghee rice/.test(n)) return ['raita', 'kurma'];
       if (/sambar sadam/.test(n)) return ['poriyal', 'fry'];
@@ -544,7 +547,8 @@ window.addEventListener('error', (e) => {
     }
     if (slot === 'b') {
       if (/^sambar idli$/.test(n)) return ['chutney'];
-      if (/upma|sevai/.test(n)) return ['chutney', 'sambar'];
+      if (/sevai/.test(n)) return ['chutney'];
+      if (/upma/.test(n)) return ['chutney', 'sambar'];
       if (/^(idli|rava idli|podi idli)$/.test(n)) return ['sambar', 'chutney'];
       if (/kari dosai|egg dosa/.test(n)) return ['chutney'];
       if (/dosa|dosai|uthappam/.test(n)) return ['chutney', 'sambar'];
@@ -561,9 +565,7 @@ window.addEventListener('error', (e) => {
     if (/^sambar idli$/.test(n)) return ['chutney'];
     if (/idiyappam|appam/.test(n)) return ['kurma'];
     if (/chapati/.test(n)) return ['dal', 'poriyal'];
-    if (/sevai/.test(n)) return ['chutney', 'raita'];
-    if (/curd rice|thayir/.test(n)) return ['poriyal', 'pickle'];
-    if (/kollu sadam/.test(n)) return ['poriyal', 'salad'];
+    if (/sevai/.test(n)) return ['chutney'];
     if (/kali\b/.test(n)) return ['mor', 'poriyal'];
     if (/^adai/.test(n)) return ['avial', 'chutney'];
     return ['sambar', 'chutney'];                                             // dosa, uthappam, pongal, upma
@@ -583,6 +585,7 @@ window.addEventListener('error', (e) => {
     });
     return out;
   }
+  const PLAN_V = 2; // bump when the meal combinations change, so saved plans are re-checked once
   const blankExtras = (days) => days.map((d) => d.map(() => []));
   // Adds companion dishes to a plan that has none (plans saved before this feature).
   function fillExtras(res, recipes, pantry) {
@@ -627,7 +630,7 @@ window.addEventListener('error', (e) => {
       const n = rangeDays(rangeOf(r.range));
       const days = r.days.slice(0, n).map((d) => (Array.isArray(d) ? rs.map((_, k) => str(d[k], 40)) : null));
       const extras = Array.isArray(r.extras) ? days.map((d, i) => rs.map((_, k) => { const e = r.extras[i] && r.extras[i][k]; return Array.isArray(e) ? e.filter((x) => typeof x === 'string').map((x) => x.slice(0, 40)).slice(0, 5) : []; })) : undefined;
-      if (rs.length && days.length === n && days.every(Boolean)) result = { range: r.range, slots: rs, start: r.start, days, ...(extras ? { extras } : {}), struck: Array.isArray(r.struck) ? [...new Set(r.struck.filter((x) => typeof x === 'string').map((x) => x.slice(0, 60)))].slice(0, 300) : [] };
+      if (rs.length && days.length === n && days.every(Boolean)) result = { range: r.range, slots: rs, start: r.start, days, ...(extras ? { extras } : {}), ...(r.v === PLAN_V ? { v: PLAN_V } : {}), struck: Array.isArray(r.struck) ? [...new Set(r.struck.filter((x) => typeof x === 'string').map((x) => x.slice(0, 60)))].slice(0, 300) : [] };
     }
     return { opts, result };
   }
@@ -639,7 +642,6 @@ window.addEventListener('error', (e) => {
     const pantry = Array.isArray(p.pantry) ? [...new Set(p.pantry.filter((x) => typeof x === 'string').map((x) => norm(x.slice(0, 40))).filter(Boolean))] : [];
     const offered = Array.isArray(p.offered) ? [...new Set(p.offered.filter((x) => typeof x === 'string').map((x) => x.slice(0, 40)))].slice(0, 3000) : [];
     const out = withPrebuilt({ recipes, pantry, plan: cleanPlan(p.plan), offered });
-    if (out.plan.result && !out.plan.result.extras) out.plan = { ...out.plan, result: fillExtras(out.plan.result, out.recipes, out.pantry) };
     return out;
   }
 
@@ -859,7 +861,7 @@ window.addEventListener('error', (e) => {
   const SOUTH_RE = /idli|dosa|dosai|sambar|rasam|upma|pongal|kuzhambu|kulambu|appam|parotta|puttu|idiyappam|uthappam|adai|sevai|curd rice|lemon rice|tamarind rice|coconut rice|chettinad|kootu|poriyal|avial|kozhukattai|koozh|kali\b/;
   const isSouth = (r) => /^tn\d/.test(r.id) || SOUTH_RE.test(norm(r.name));
   // Dinner is kept light but filling: idli, dosa, adai, idiyappam, appam, chapati, millet / dal based tiffin, curd rice.
-  const DINNER_OK = /^(idli|rava idli|podi idli|sambar idli)$|dosa|dosai|uthappam|adai|idiyappam|appam with|chapati|thinai pongal|samai upma|arisi upma|semiya upma|rava upma|lemon sevai|coconut sevai|curd rice|thayir sadam|thayir semiya|kollu sadam|ragi kali/;
+  const DINNER_OK = /^(idli|rava idli|podi idli|sambar idli)$|dosa|dosai|uthappam|adai|idiyappam|appam with|chapati|thinai pongal|samai upma|arisi upma|semiya upma|rava upma|lemon sevai|coconut sevai|ragi kali/;
   const DINNER_NO = /kari dosai|egg dosa|masala dosa|kothu|parotta|poori|biryani|pulao|ghee|kuska/;
   function fitsSlot(r, slot) {
     const n = norm(r.name), c = r.cats;
@@ -904,7 +906,7 @@ window.addEventListener('error', (e) => {
       extras.push(day.map((id, s) => { const r = recipes.find((x) => x.id === id); return r ? mealExtras(opts.slots[s], r, recipes, pantry, opts.pantry, rot, used) : []; }));
     }
     const t = new Date(), p2 = (x) => String(x).padStart(2, '0');
-    return { range: opts.range, slots: opts.slots.slice(), start: `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`, days, extras, struck: [] };
+    return { range: opts.range, slots: opts.slots.slice(), start: `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`, days, extras, v: PLAN_V, struck: [] };
   }
   function dayLabel(res, i) {
     const r = rangeOf(res.range);
@@ -953,7 +955,27 @@ window.addEventListener('error', (e) => {
     toast((await copyText(t)) ? 'List copied. Paste it into any chat.' : 'Could not copy the list');
   }
 
+  // A plan saved by an older version: swap out dinners that are too heavy (biryani, rice dishes, parotta...) and give every meal proper accompaniments.
+  function ensurePlan() {
+    const { plan, recipes, pantry } = state.data, res = plan.result;
+    if (!res || res.v === PLAN_V) return;
+    const days = res.days.map((d) => d.slice()), rot = {};
+    const heavy = (r) => DINNER_NO.test(norm(r.name)) || (r.cats.includes('rice') && !DINNER_OK.test(norm(r.name)));
+    const extras = days.map((day) => {
+      const used = new Set(day);
+      return day.map((id, k) => {
+        let r = recipes.find((x) => x.id === id);
+        if (r && res.slots[k] === 'd' && heavy(r)) {
+          const pool = poolFor('d', plan.opts).filter((x) => !day.includes(x.id));
+          if (pool.length) { r = pickOrder(pool, pantry, false)[0]; day[k] = r.id; used.add(r.id); }
+        }
+        return r ? mealExtras(res.slots[k], r, recipes, pantry, false, rot, used) : [];
+      });
+    });
+    commit({ ...state.data, plan: { ...plan, result: { ...res, days, extras, v: PLAN_V } } });
+  }
   function planView() {
+    ensurePlan();
     const { recipes, pantry, plan } = state.data;
     const o = plan.opts, res = plan.result;
     const opt = (act, v, label, on) => `<button class="opt${on ? ' on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${on}">${esc(label)}</button>`;
