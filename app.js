@@ -245,12 +245,13 @@ window.addEventListener('error', (e) => {
     ['Vegetable Sagu', 'curry', 'mixed vegetables|2 cups;onion|1;tomato|1;grated coconut|¼ cup;fennel seeds|1 tsp;poppy seeds|1 tbsp;green chilli|3;ginger garlic paste|1 tsp;turmeric|¼ tsp;whole spices|cinnamon, cloves;oil|2 tbsp;salt|1 tsp', 'Grind coconut, fennel, poppy seeds and chilli.~Sauté whole spices, onion, ginger garlic, tomato.~Add vegetables, water, salt; cook; stir in the paste.', 'For poori, dosa.'],
     ['Idli Upma', 'tiffin', 'leftover idli|6;onion|1;green chilli|2;mustard seeds|1 tsp;urad dal|1 tsp;curry leaves|1 sprig;turmeric|¼ tsp;salt|¼ tsp;oil|2 tbsp', 'Crumble idlis.~Temper mustard, dal, curry leaves, onion, chilli, turmeric.~Add idli crumbs and salt; toss until hot.', ''],
     ['Paruppu Urundai Kuzhambu', 'curry', 'toor dal|½ cup;chana dal|½ cup;dry red chilli|4;fennel seeds|1 tsp;onion|1;tamarind|lemon-sized;sambar powder|1½ tbsp;tomato|1;mustard seeds|1 tsp;curry leaves|1 sprig;oil|3 tbsp;salt|1½ tsp', 'Soak and grind dals with chilli, fennel and salt coarsely; shape into balls and steam.~Boil onion, tomato, sambar powder, tamarind water, salt into a kuzhambu.~Drop in the steamed balls; simmer 5 minutes; temper.', ''],
+    ['Steamed Rice (Sadam)', 'rice', 'raw rice (ponni or sona masoori)|1½ cups;water|3 cups;salt|a pinch', 'Rinse {1½ cups} raw rice 2–3 times until the water runs almost clear; drain.~Add {3 cups} water and a pinch of salt.~Pressure cook on medium heat for 3 whistles, or cook covered in a pot on low heat for 18–20 minutes.~Let the steam settle, then fluff gently with a fork.', 'Serve with kuzhambu or sambar and two side dishes.'],
   ];
   // Dishes eaten alongside a main (poriyal, kootu, rasam, kurma, egg fries, raita...)
   // Side dish = dry or semi-dry accompaniment: kootu, poriyal, fry, roast, thokku, chukka, podimas... (not gravies, rasam or kurma)
   const SIDE_RE = /podimas|kalakki|bhurji|omelet|poriyal|\bfry\b|roast|varuval|chukka|thokku|kootu|molagootal|mulagootal|masiyal|potato masala|pepper chicken/;
   // Things that are never planned as a main meal (sides plus gravies/liquids served with a main)
-  const NON_MAIN_RE = /podimas|kalakki|bhurji|omelet|poriyal|\bfry\b|roast|varuval|chukka|thokku|pachadi|raita|kosumalli|kootu|molagootal|mulagootal|masiyal|rasam|soup|chutney|thogayal|thuvaiyal|pickle|oorugai|kurma|salna|sagu|potato masala|tiffin sambar|paruppu \(plain|kola urundai|sundal|payasam|kanji|milagai podi/;
+  const NON_MAIN_RE = /podimas|kalakki|bhurji|omelet|poriyal|\bfry\b|roast|varuval|chukka|thokku|pachadi|raita|kosumalli|kootu|molagootal|mulagootal|masiyal|rasam|soup|chutney|thogayal|thuvaiyal|pickle|oorugai|kurma|salna|sagu|potato masala|steamed rice|tiffin sambar|paruppu \(plain|kola urundai|sundal|payasam|kanji|milagai podi/;
   const SIDE_OWN = ['sweet', 'drinks', 'chutney', 'salad'];
   /* ---------- clearer methods for the pre-built recipes ----------
      Format: recipe number in TN_RAW (1 = first) : ['extra ingredient|amount;…' (added if missing), 'step~step~…'].
@@ -512,6 +513,87 @@ window.addEventListener('error', (e) => {
   const stepHtml = (x, f) => esc(x).replace(STEP_QTY, (_, q) => '<b class="qty">' + scaleAmt(q.trim(), f) + '</b>');
   const stepPlain = (x) => x.replace(STEP_QTY, '$1');
 
+  /* ---------- complete meals: every dish comes with what is eaten along with it ---------- */
+  const isVeg = (r) => !r.cats.includes('nonveg');
+  const ROLES = {
+    rice: (r, n) => /^steamed rice/.test(n),
+    sambar: (r, n) => /^(tiffin sambar|sambar)$/.test(n),
+    chutney: (r, n) => r.cats.includes('chutney') && /chutney/.test(n) && !/ginger|inji|pickle|oorugai|podi|thokku|thuvaiyal/.test(n),
+    pickle: (r, n) => r.cats.includes('chutney') && /oorugai|pickle/.test(n),
+    kurma: (r, n) => r.cats.includes('curry') && isVeg(r) && /kurma|salna/.test(n),
+    kuzhambu: (r, n) => r.cats.includes('curry') && isVeg(r) && /kuzhambu|kulambu/.test(n) && !/thengai paal/.test(n),
+    mor: (r, n) => /^mor kuzhambu/.test(n),
+    dal: (r, n) => /^paruppu \(plain/.test(n),
+    avial: (r, n) => /^avial/.test(n),
+    raita: (r, n) => r.cats.includes('salad') && !r.cats.includes('sweet') && /pachadi|raita/.test(n),
+    salad: (r, n) => /kosumalli/.test(n),
+    poriyal: (r, n) => r.cats.includes('side') && isVeg(r) && /poriyal|kootu|masiyal|mulagootal|molagootal/.test(n),
+    fry: (r, n) => r.cats.includes('side') && isVeg(r) && !/potato masala/.test(n) && /fry|roast|podimas|varuval/.test(n),
+  };
+  // what goes with a dish, by slot: [role, role, ...]
+  function mealRoles(slot, r) {
+    const n = norm(r.name), rice = r.cats.includes('rice');
+    if (slot === 'l') {
+      if (!rice) return ['rice', 'poriyal', 'fry'];                          // gravy day: rice + gravy + 2 sides
+      if (/kali\b/.test(n)) return ['kuzhambu', 'poriyal'];
+      if (/curd rice|thayir/.test(n)) return ['poriyal', 'pickle'];
+      if (/chicken|mutton|egg/.test(n)) return ['raita', 'salad'];
+      if (/biryani|pulao|kuska|ghee rice/.test(n)) return ['raita', 'kurma'];
+      if (/sambar sadam/.test(n)) return ['poriyal', 'fry'];
+      return ['fry', 'raita'];                                              // lemon, tamarind, coconut, tomato rice...
+    }
+    if (slot === 'b') {
+      if (/^sambar idli$/.test(n)) return ['chutney'];
+      if (/upma|sevai/.test(n)) return ['chutney', 'sambar'];
+      if (/^(idli|rava idli|podi idli)$/.test(n)) return ['sambar', 'chutney'];
+      if (/kari dosai|egg dosa/.test(n)) return ['chutney'];
+      if (/dosa|dosai|uthappam/.test(n)) return ['chutney', 'sambar'];
+      if (/^adai/.test(n)) return ['avial', 'chutney'];
+      if (/pongal/.test(n)) return ['sambar', 'chutney'];
+      if (/idiyappam|appam/.test(n)) return ['kurma'];
+      if (/kothu/.test(n)) return ['raita'];
+      if (/parotta|chapati/.test(n)) return ['kurma', 'raita'];
+      if (/poori/.test(n)) return [];                                         // poori masala is a complete dish
+      return ['chutney'];
+    }
+    // dinner: light and filling
+    if (/^(idli|rava idli|podi idli)$/.test(n)) return ['sambar', 'chutney'];
+    if (/^sambar idli$/.test(n)) return ['chutney'];
+    if (/idiyappam|appam/.test(n)) return ['kurma'];
+    if (/chapati/.test(n)) return ['dal', 'poriyal'];
+    if (/sevai/.test(n)) return ['chutney', 'raita'];
+    if (/curd rice|thayir/.test(n)) return ['poriyal', 'pickle'];
+    if (/kollu sadam/.test(n)) return ['poriyal', 'salad'];
+    if (/kali\b/.test(n)) return ['mor', 'poriyal'];
+    if (/^adai/.test(n)) return ['avial', 'chutney'];
+    return ['sambar', 'chutney'];                                             // dosa, uthappam, pongal, upma
+  }
+  // Picks the dishes for one meal. rot remembers recent picks so the same dish is not served day after day.
+  function mealExtras(slot, r, recipes, pantry, favour, rot, used) {
+    const out = [];
+    mealRoles(slot, r).forEach((role) => {
+      const test = ROLES[role];
+      const pool = recipes.filter((x) => x.id !== r.id && test(x, norm(x.name)));
+      if (!pool.length) return;
+      let q = rot[role] || (rot[role] = []);
+      let k = q.findIndex((x) => !used.has(x.id) && pool.some((p) => p.id === x.id));
+      if (k < 0) { q = rot[role] = q.concat(pickOrder(pool, pantry, favour)); k = q.findIndex((x) => !used.has(x.id)); }
+      if (k < 0) return;
+      const [pick] = q.splice(k, 1); used.add(pick.id); out.push(pick.id);
+    });
+    return out;
+  }
+  const blankExtras = (days) => days.map((d) => d.map(() => []));
+  // Adds companion dishes to a plan that has none (plans saved before this feature).
+  function fillExtras(res, recipes, pantry) {
+    if (!res || Array.isArray(res.extras)) return res;
+    const rot = {};
+    const extras = res.days.map((day) => {
+      const used = new Set(day);
+      return day.map((id, k) => { const r = recipes.find((x) => x.id === id); return r ? mealExtras(res.slots[k], r, recipes, pantry, false, rot, used) : []; });
+    });
+    return { ...res, extras };
+  }
   const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   function cleanRecipe(r) {
     if (!r || typeof r !== 'object') return null;
@@ -544,7 +626,8 @@ window.addEventListener('error', (e) => {
       const rs = slotIds.filter((id) => r.slots.includes(id));
       const n = rangeDays(rangeOf(r.range));
       const days = r.days.slice(0, n).map((d) => (Array.isArray(d) ? rs.map((_, k) => str(d[k], 40)) : null));
-      if (rs.length && days.length === n && days.every(Boolean)) result = { range: r.range, slots: rs, start: r.start, days, struck: Array.isArray(r.struck) ? [...new Set(r.struck.filter((x) => typeof x === 'string').map((x) => x.slice(0, 60)))].slice(0, 300) : [] };
+      const extras = Array.isArray(r.extras) ? days.map((d, i) => rs.map((_, k) => { const e = r.extras[i] && r.extras[i][k]; return Array.isArray(e) ? e.filter((x) => typeof x === 'string').map((x) => x.slice(0, 40)).slice(0, 5) : []; })) : undefined;
+      if (rs.length && days.length === n && days.every(Boolean)) result = { range: r.range, slots: rs, start: r.start, days, ...(extras ? { extras } : {}), struck: Array.isArray(r.struck) ? [...new Set(r.struck.filter((x) => typeof x === 'string').map((x) => x.slice(0, 60)))].slice(0, 300) : [] };
     }
     return { opts, result };
   }
@@ -555,7 +638,9 @@ window.addEventListener('error', (e) => {
     });
     const pantry = Array.isArray(p.pantry) ? [...new Set(p.pantry.filter((x) => typeof x === 'string').map((x) => norm(x.slice(0, 40))).filter(Boolean))] : [];
     const offered = Array.isArray(p.offered) ? [...new Set(p.offered.filter((x) => typeof x === 'string').map((x) => x.slice(0, 40)))].slice(0, 3000) : [];
-    return withPrebuilt({ recipes, pantry, plan: cleanPlan(p.plan), offered });
+    const out = withPrebuilt({ recipes, pantry, plan: cleanPlan(p.plan), offered });
+    if (out.plan.result && !out.plan.result.extras) out.plan = { ...out.plan, result: fillExtras(out.plan.result, out.recipes, out.pantry) };
+    return out;
   }
 
   /* ---------- storage ---------- */
@@ -684,10 +769,9 @@ window.addEventListener('error', (e) => {
   const stepItems = (r, f) => stepLines(r).map((x, k) => `<li class="step"><span class="n">${k + 1}</span><p>${stepHtml(x, f)}</p></li>`).join('');
   const people = (n) => (n === 1 ? 'person' : 'people');
   const portionNote = (r) => (state.portion === r.serves
-    ? `Amounts are as written, for ${r.serves} ${people(r.serves)}.`
-    : `Recalculated from ${r.serves} ${people(r.serves)} to ${state.portion}. Taste and adjust salt, chilli and water at the end, as they do not always scale exactly.`);
+    ? ''
+    : `Scaled from ${r.serves}. Taste and adjust salt, chilli and water.`);
   function portionBox(r) {
-    const chips = [...new Set(PORTIONS.concat(r.serves))].sort((a, b) => a - b);
     return `<div class="portion" id="portion">
       <div class="pHead">
         <span class="pLbl">Cooking for</span>
@@ -698,7 +782,6 @@ window.addEventListener('error', (e) => {
         </div>
         <span class="pLbl" id="pWord">${people(state.portion)}</span>
       </div>
-      <div class="opts pChips" role="group" aria-label="Quick pick">${chips.map((n) => `<button type="button" class="opt${n === state.portion ? ' on' : ''}" data-act="pset" data-v="${n}" aria-pressed="${n === state.portion}">${n}</button>`).join('')}</div>
       <p class="mu pNote" id="pNote">${esc(portionNote(r))}</p>
     </div>`;
   }
@@ -750,13 +833,10 @@ window.addEventListener('error', (e) => {
       ${fld('Dish name', 'name', 'Paneer butter masala', false)}
       <label class="label" for="f-serves">This recipe is written for (number of people)</label>
       <input id="f-serves" class="narrow" data-k="serves" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="2" value="${esc(d.serves)}">
-      <p class="mu hint">Type every amount below for this many people. When you cook it for a different number of people later, all amounts are recalculated for you.</p>
       <span class="label" id="catLbl">Collections (pick one or more)</span>
       <div class="opts" role="group" aria-labelledby="catLbl">${CATS.map((c) => `<button type="button" class="opt${d.cats.includes(c.id) ? ' on' : ''}" data-act="toggleCat" data-v="${c.id}" aria-pressed="${d.cats.includes(c.id)}">${esc(c.label)}</button>`).join('')}</div>
       ${fld('Ingredients (name - amount, one per line)', 'ing', 'onion - 2 medium\nsalt - 1 tsp\nwater - 2 cups', true)}
-      <p class="mu hint">Include water, oil and salt with amounts too, so nothing has to be guessed while cooking.</p>
       ${fld('Method (one step per line)', 'steps', 'Heat {2 tbsp} oil, fry onion 3 minutes\nAdd {2 cups} water and boil 10 minutes…', true)}
-      <p class="mu hint">Be specific: say how much water, how long, and on what heat. Put amounts that change with the number of people inside curly brackets, like <b>{2 cups}</b> water. They are recalculated automatically.</p>
       ${fld('Reel / social link', 'link', 'https://instagram.com/reel/…', false, 'inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false"')}
       ${fld('Notes', 'notes', 'Tips, spice level…', true)}
       <div id="err" class="err" role="alert"></div>
@@ -778,13 +858,16 @@ window.addEventListener('error', (e) => {
   const GRAVY_RE = /kuzhambu|kulambu|curry|sambar|masala/;
   const SOUTH_RE = /idli|dosa|dosai|sambar|rasam|upma|pongal|kuzhambu|kulambu|appam|parotta|puttu|idiyappam|uthappam|adai|sevai|curd rice|lemon rice|tamarind rice|coconut rice|chettinad|kootu|poriyal|avial|kozhukattai|koozh|kali\b/;
   const isSouth = (r) => /^tn\d/.test(r.id) || SOUTH_RE.test(norm(r.name));
+  // Dinner is kept light but filling: idli, dosa, adai, idiyappam, appam, chapati, millet / dal based tiffin, curd rice.
+  const DINNER_OK = /^(idli|rava idli|podi idli|sambar idli)$|dosa|dosai|uthappam|adai|idiyappam|appam with|chapati|thinai pongal|samai upma|arisi upma|semiya upma|rava upma|lemon sevai|coconut sevai|curd rice|thayir sadam|thayir semiya|kollu sadam|ragi kali/;
+  const DINNER_NO = /kari dosai|egg dosa|masala dosa|kothu|parotta|poori|biryani|pulao|ghee|kuska/;
   function fitsSlot(r, slot) {
     const n = norm(r.name), c = r.cats;
     if (c.some((x) => NOT_MAIN_CATS.includes(x)) || NON_MAIN_RE.test(n)) return false;
     const bf = c.includes('tiffin') || /upma|pongal/.test(n);
     if (slot === 'b') return bf;
     if (slot === 'l') return !bf && (c.includes('rice') || ((c.includes('curry') || c.includes('nonveg')) && GRAVY_RE.test(n)));
-    return c.includes('tiffin') || c.includes('rice');
+    return DINNER_OK.test(n) && !DINNER_NO.test(n);
   }
   // Dishes suggested for a slot: South Indian mains first; falls back to wider choices if there are too few.
   function poolFor(slot, opts) {
@@ -804,7 +887,7 @@ window.addEventListener('error', (e) => {
     const n = rangeDays(rangeOf(opts.range)), per = opts.slots.length;
     const queues = opts.slots.map(() => []), prevs = opts.slots.map(() => null);
     const pools = opts.slots.map((sid) => poolFor(sid, opts));
-    const days = [];
+    const days = [], extras = [], rot = {}, recipes = state.data.recipes;
     for (let d = 0; d < n; d++) {
       const day = [];
       for (let s = 0; s < per; s++) {
@@ -817,9 +900,11 @@ window.addEventListener('error', (e) => {
         day.push(pick.id); prevs[s] = pick.id;
       }
       days.push(day);
+      const used = new Set(day);
+      extras.push(day.map((id, s) => { const r = recipes.find((x) => x.id === id); return r ? mealExtras(opts.slots[s], r, recipes, pantry, opts.pantry, rot, used) : []; }));
     }
     const t = new Date(), p2 = (x) => String(x).padStart(2, '0');
-    return { range: opts.range, slots: opts.slots.slice(), start: `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`, days, struck: [] };
+    return { range: opts.range, slots: opts.slots.slice(), start: `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`, days, extras, struck: [] };
   }
   function dayLabel(res, i) {
     const r = rangeOf(res.range);
@@ -829,7 +914,8 @@ window.addEventListener('error', (e) => {
   }
   function shopList(res) {
     const { recipes, pantry } = state.data, map = new Map();
-    res.days.flat().forEach((id) => {
+    const ids = res.days.flat().concat((res.extras || []).flat(2));
+    ids.forEach((id) => {
       const r = recipes.find((x) => x.id === id); if (!r) return;
       r.ing.forEach((i) => { if (!has(pantry, i[0])) { const k = norm(i[0]); map.set(k, (map.get(k) || 0) + 1); } });
     });
@@ -907,12 +993,14 @@ window.addEventListener('error', (e) => {
         <div class="pdate">${esc(dayLabel(res, i))}</div>
         ${d.map((id, k) => {
           const r = recipes.find((x) => x.id === id);
-          const miss = r ? r.ing.filter((x) => !has(pantry, x[0])).length : 0;
+          const withIds = ((res.extras && res.extras[i] && res.extras[i][k]) || []).filter((x) => recipes.some((y) => y.id === x));
+          const miss = r ? [r].concat(withIds.map((x) => recipes.find((y) => y.id === x))).reduce((a, x) => a + x.ing.filter((y) => !has(pantry, y[0])).length, 0) : 0;
+          const withHtml = withIds.length ? `<div class="pwith"><span class="mu">with</span> ${withIds.map((x) => { const y = recipes.find((z) => z.id === x); return `<span class="wl tap" role="button" tabindex="0" data-act="open" data-v="${esc(y.id)}">${esc(y.name.replace(/\s*\(.*\)\s*$/, ''))}</span>`; }).join(' &middot; ')}</div>` : '';
           const sub = r && pantry.length ? `<div class="dishS ${miss ? 'mu' : 'ok'}">${miss ? miss + ' to buy' : 'You have everything'}</div>` : '';
           return `<div class="pslot${per > 1 ? '' : ' one'}">
             ${per > 1 ? `<span class="pname">${esc(slotName(res.slots[k]))}</span>` : ''}
             <div>${r
-              ? `<div class="ptitle tap" role="button" tabindex="0" data-act="open" data-v="${esc(r.id)}">${esc(r.name)}</div>${sub}`
+              ? `<div class="ptitle tap" role="button" tabindex="0" data-act="open" data-v="${esc(r.id)}">${esc(r.name)}</div>${withHtml}${sub}`
               : `<div class="ptitle mu">${id ? 'Recipe removed' : 'Nothing planned'}</div>`}</div>
             <div class="pact">
               <button class="swap" data-act="planSwap" data-v="${i}:${k}" aria-label="Swap ${esc(dayLabel(res, i))} ${esc(slotName(res.slots[k]))}">Swap</button>
@@ -1040,7 +1128,12 @@ window.addEventListener('error', (e) => {
     const res = state.data.plan.result;
     if (!res || !res.days[d] || res.days[d][k] === undefined) return;
     const days = res.days.map((x, i) => (i === d ? x.map((cur, j) => (j === k ? id : cur)) : x));
-    setPlan({ result: { ...res, days } }); render();
+    const { recipes, pantry, plan } = state.data, r = recipes.find((x) => x.id === id);
+    const old = res.extras || blankExtras(res.days);
+    const used = new Set(days[d]); old[d].forEach((e, j) => { if (j !== k) e.forEach((x) => used.add(x)); });
+    const mine = r ? mealExtras(res.slots[k], r, recipes, pantry, plan.opts.pantry, {}, used) : [];
+    const extras = old.map((x, i) => (i === d ? x.map((cur, j) => (j === k ? mine : cur)) : x));
+    setPlan({ result: { ...res, days, extras } }); render();
   }
   function pickSlot(v, val) {
     const [d, k] = String(v).split(':').map(Number);

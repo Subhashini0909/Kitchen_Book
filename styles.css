@@ -210,14 +210,20 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible { outline: 
 .ptitle { font-family: var(--serif); font-size: 22px; line-height: 1.2; transition: color .15s; }
 .ptitle.tap:hover { color: var(--accent); }
 .pslot .dishS { margin-top: 4px; }
+.pwith { margin-top: 5px; font-size: 15px; line-height: 1.45; color: var(--text); }
+.pwith .mu { font-style: italic; }
+.pwith .wl { cursor: pointer; border-bottom: 1px dotted var(--line2); }
+.pwith .wl:hover { color: var(--accent); border-bottom-color: var(--accent); }
+
 .swap {
   background: none; border: 1px solid var(--line2); border-radius: 2px; padding: 5px 12px;
   color: var(--text); font: inherit; font-size: 13px; cursor: pointer; transition: border-color .15s;
 }
 .swap:hover { border-color: var(--text); }
-.pact { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
-select.swap { max-width: 132px; background: transparent; }
+.pact { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+select.swap { max-width: 120px; background: transparent; }
 @media (max-width: 420px) { .navT { font-size: 14px; } .pslot { grid-template-columns: 76px minmax(0, 1fr) auto; } }
+@media (max-width: 480px) { .pslot .pact { grid-column: 1 / -1; } .pact .swap, .pact select.swap { flex: 1; max-width: none; } }
 
 /* ---------- kitchen touches ---------- */
 .brand { border-bottom: 0; padding-bottom: 20px; }
@@ -287,17 +293,18 @@ h1 + .ctags { margin: -4px 0 0; }
 .note:empty { margin: 0; }
 @media (min-width: 900px) { #nav { grid-row: 2 / 4; padding-bottom: 32px; } .navProfile { margin-top: auto; } }
 /* ---------- portions (how many people) ---------- */
-.portion { margin: 18px 0 10px; padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; }
-.pHead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.pLbl { font-family: var(--serif); font-size: 18px; }
+.portion { margin: 14px 0 8px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; }
+.pHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pLbl { font-family: var(--serif); font-size: 17px; }
 .stepper { display: inline-flex; align-items: center; background: #FFFDF8; border: 1px solid var(--line2); border-radius: 2px; }
-.stepB { width: 46px; height: 46px; flex: none; border: 0; background: none; color: var(--text); font: inherit; font-size: 26px; line-height: 1; cursor: pointer; }
+.stepB { width: 40px; height: 40px; flex: none; border: 0; background: none; color: var(--text); font: inherit; font-size: 26px; line-height: 1; cursor: pointer; }
 .stepB:hover { background: var(--panel); }
 .stepB:active { opacity: .7; }
-.pNum { min-width: 48px; text-align: center; font-family: var(--serif); font-size: 26px; font-variant-numeric: tabular-nums; }
+.pNum { min-width: 36px; text-align: center; font-family: var(--serif); font-size: 22px; font-variant-numeric: tabular-nums; }
 .pChips { margin-top: 14px; }
 .pChips .opt { min-width: 46px; padding: 9px 12px; text-align: center; }
-.pNote { margin-top: 12px; font-size: 14px; line-height: 1.5; }
+.pNote { margin-top: 8px; font-size: 13px; line-height: 1.4; }
+.pNote:empty { display: none; }
 .qty { font-weight: 700; color: var(--accent); }
 .hint { margin-top: 8px; font-size: 14px; line-height: 1.5; max-width: 52ch; }
 input.narrow { max-width: 110px; }
