@@ -223,7 +223,7 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible { outline: 
 .pact { display: flex; flex-direction: row; align-items: center; gap: 8px; }
 select.swap { max-width: 120px; background: transparent; }
 @media (max-width: 420px) { .navT { font-size: 14px; } .pslot { grid-template-columns: 76px minmax(0, 1fr) auto; } }
-@media (max-width: 480px) { .pslot .pact { grid-column: 1 / -1; } .pact .swap, .pact select.swap { flex: 1; max-width: none; } }
+@media (max-width: 480px) { .pslot .pact { grid-column: 1 / -1; min-width: 0; } .pact button.swap { flex: none; } .pact select.swap { flex: 1 1 0; width: 0; min-width: 0; max-width: none; } }
 
 /* ---------- kitchen touches ---------- */
 .brand { border-bottom: 0; padding-bottom: 20px; }
@@ -318,3 +318,8 @@ input.narrow { max-width: 110px; }
   #printArea h2 { margin-top: 28px; break-after: avoid; }
   #printArea h3 { break-after: avoid; }
 }
+/* ---------- plan: actions sit beside their headings ---------- */
+.plan .secBar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 16px; margin: 40px 0 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.plan .secBar h2.sec { margin: 0; padding: 0; border: 0; }
+.secAct { display: flex; gap: 8px; }
+.btn.mini { display: inline-block; width: auto; flex: none; padding: 7px 14px; font-size: 13px; font-weight: 500; letter-spacing: 0; }

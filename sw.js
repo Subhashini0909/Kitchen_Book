@@ -1,7 +1,7 @@
 // Kitchen Notebook service worker: makes the app work offline.
 // Strategy: try the network first (so updates show immediately), but fall back to the saved copy when
 // offline OR when the connection is so slow/flaky that it takes more than a few seconds.
-const CACHE = 'kitchen-notebook-v11';
+const CACHE = 'kitchen-notebook-v12';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'config.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',

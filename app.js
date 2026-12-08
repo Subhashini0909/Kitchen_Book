@@ -1012,19 +1012,18 @@ window.addEventListener('error', (e) => {
     const buy = shopList(res), struck = new Set(res.struck || []);
     return `<div class="plan">${setup}
       <div id="planOut">
-        <h2 class="sec">Your plan</h2>
+        <div class="secBar"><h2 class="sec">Your plan</h2>
+          <div class="secAct"><button class="btn ghost mini" data-act="planAgain">Reshuffle</button><button class="btn danger mini" data-act="planClear">Clear plan</button></div>
+        </div>
         <p class="mu small mt16">${esc(rangeOf(res.range).label)} &middot; ${esc(res.slots.map(slotName).join(', '))}</p>
         ${days}
-        <h2 class="sec">To buy</h2>
+        <div class="secBar"><h2 class="sec">To buy</h2>
+          ${buy.length ? '<div class="secAct"><button class="btn ghost mini" data-act="buyShare">Share list</button><button class="btn ghost mini" data-act="buyCopy">Copy list</button></div>' : ''}
+        </div>
         ${buy.length
           ? `<p class="mu small mt16">Tap an item you already have to strike it out. <span id="buyLeft">${buyLeft(res, buy)}</span></p>
-            <div class="menu buy">${buy.map(([name, c]) => `<div class="ing tick${struck.has(name) ? ' got' : ''}" role="button" tabindex="0" aria-pressed="${struck.has(name)}" data-act="buyTog" data-v="${esc(name)}"><span class="in">${esc(name)}</span><span class="lead"></span><span class="am">${c} ${c === 1 ? 'meal' : 'meals'}</span></div>`).join('')}</div>
-            <div class="row even"><button class="btn ghost" data-act="buyShare">Share list</button><button class="btn ghost" data-act="buyCopy">Copy list</button></div>`
+            <div class="menu buy">${buy.map(([name, c]) => `<div class="ing tick${struck.has(name) ? ' got' : ''}" role="button" tabindex="0" aria-pressed="${struck.has(name)}" data-act="buyTog" data-v="${esc(name)}"><span class="in">${esc(name)}</span><span class="lead"></span><span class="am">${c} ${c === 1 ? 'meal' : 'meals'}</span></div>`).join('')}</div>`
           : '<p class="empty">Nothing to buy. You have everything for this plan.</p>'}
-        <div class="row even">
-          <button class="btn ghost" data-act="planAgain">Reshuffle</button>
-          <button class="btn danger" data-act="planClear">Clear plan</button>
-        </div>
       </div>
     </div>`;
   }
