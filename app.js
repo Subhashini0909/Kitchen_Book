@@ -766,6 +766,7 @@ window.addEventListener('error', (e) => {
     const serves = sv >= 1 && sv <= 50 ? sv : (SERVES0.get(id) || 2);
     return {
       id, name, cats, ing, serves, steps: str(r.steps, 4000), link: safeUrl(str(r.link, 200)), notes: str(r.notes, 4000),
+      time: str(r.time, 30).trim(),
     };
   }
   function cleanPlan(p) {
@@ -821,7 +822,7 @@ window.addEventListener('error', (e) => {
     serves: r ? String(r.serves) : '2',
     cats: r ? r.cats.slice() : [],
     ing: r ? r.ing.map((i) => i[0] + (i[1] ? ' - ' + i[1] : '')).join('\n') : '',
-    steps: r ? r.steps : '', link: r ? r.link : '', notes: r ? r.notes : '',
+    steps: r ? r.steps : '', time: r && r.time ? r.time : '', link: r ? r.link : '', notes: r ? r.notes : '',
   });
 
   /* ---------- navigation (supports the Android/browser back button) ---------- */
@@ -966,7 +967,7 @@ window.addEventListener('error', (e) => {
       <h2 class="sec">Ingredients</h2>
       ${portionBox(r)}
       <div class="menu mk" id="ingBox">${ingRows(r, f)}</div>
-      ${stepLines(r).length ? `<h2 class="sec">Method</h2><ol class="steps" id="stepsBox">${stepItems(r, f)}</ol>` : ''}
+      ${stepLines(r).length ? `<h2 class="sec">Method</h2>${r.time ? `<p class="cookTime"><span class="mu">Cooking time</span> ${esc(r.time)}</p>` : ''}<ol class="steps" id="stepsBox">${stepItems(r, f)}</ol>` : ''}
       ${r.notes ? `<h2 class="sec">Notes</h2><div class="notes">${esc(r.notes)}</div>` : ''}
       <div class="row even">
         <button class="btn ghost" data-act="edit" data-v="${esc(r.id)}">Edit</button>
@@ -990,6 +991,7 @@ window.addEventListener('error', (e) => {
       <span class="label" id="catLbl">Collections (pick one or more)</span>
       <div class="opts" role="group" aria-labelledby="catLbl">${CATS.map((c) => `<button type="button" class="opt${d.cats.includes(c.id) ? ' on' : ''}" data-act="toggleCat" data-v="${c.id}" aria-pressed="${d.cats.includes(c.id)}">${esc(c.label)}</button>`).join('')}</div>
       ${fld('Ingredients (name - amount, one per line)', 'ing', 'onion - 2 medium\nsalt - 1 tsp\nwater - 2 cups', true)}
+      ${fld('Cooking time (optional)', 'time', '30 minutes', false)}
       ${fld('Method (one step per line)', 'steps', 'Heat {2 tbsp} oil, fry onion 3 minutes\nAdd {2 cups} water and boil 10 minutes…', true)}
       ${fld('Reel / social link', 'link', 'https://instagram.com/reel/…', false, 'inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false"')}
       ${fld('Notes', 'notes', 'Tips, spice level…', true)}
@@ -1247,7 +1249,7 @@ window.addEventListener('error', (e) => {
     if (d.link.trim() && !safeUrl(d.link)) return fail('That link does not look valid.');
     const rec = {
       id: state.editId || 'r' + Date.now().toString(36),
-      name: d.name.trim().slice(0, 80), serves, cats: CATS.map((c) => c.id).filter((id) => d.cats.includes(id)), ing, steps: d.steps.trim(), link: safeUrl(d.link), notes: d.notes.trim(),
+      name: d.name.trim().slice(0, 80), serves, cats: CATS.map((c) => c.id).filter((id) => d.cats.includes(id)), ing, steps: d.steps.trim(), time: d.time.trim().slice(0, 30), link: safeUrl(d.link), notes: d.notes.trim(),
     };
     commit({
       ...state.data,
@@ -1568,7 +1570,7 @@ window.addEventListener('error', (e) => {
       out.push(['Heading2', 'Ingredients']);
       r.ing.forEach(([n, q]) => out.push(['', '• ' + n + (q ? ': ' + q : '')]));
       const steps = String(r.steps || '').split('\n').filter((x) => x.trim());
-      if (steps.length) { out.push(['Heading2', 'Method']); steps.forEach((x, i) => out.push(['', (i + 1) + '. ' + stepPlain(x.trim())])); }
+      if (steps.length) { out.push(['Heading2', 'Method']); if (r.time) out.push(['', 'Cooking time: ' + r.time]); steps.forEach((x, i) => out.push(['', (i + 1) + '. ' + stepPlain(x.trim())])); }
       if (r.notes) out.push(['Heading2', 'Notes'], ['', r.notes]);
       if (r.link) out.push(['', r.link]);
     });
