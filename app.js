@@ -838,7 +838,14 @@ window.addEventListener('error', (e) => {
     else { state.open = null; render(); }
   }
   window.addEventListener('popstate', (e) => {
-    state.open = (e.state && e.state.open) || null; view.scrollTop = 0; render();
+    const wasCook = !!cook.id;
+    if (cook.id && !(e.state && e.state.cook)) { // Back button while cooking
+      if (!cook.leaving && cookRunning() && !confirm('A timer is still running. Leave cook mode and stop it?')) {
+        history.pushState({ open: cook.id, cook: true }, ''); return;
+      }
+      cookTeardown();
+    }
+    state.open = (e.state && e.state.open) || null; if (!wasCook) view.scrollTop = 0; render();
   });
   function go(t) {
     state.tab = t; clearOpen();
@@ -963,6 +970,7 @@ window.addEventListener('error', (e) => {
       <button class="back" data-act="back">Back</button>
       <h1>${esc(r.name)}</h1>
       ${ctags(r)}
+      ${stepLines(r).length ? `<button class="btn solo" data-act="cook" data-v="${esc(r.id)}">Start cooking</button>` : ''}
       ${url ? `<a class="btn solo" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open saved reel</a>` : ''}
       <h2 class="sec">Ingredients</h2>
       ${portionBox(r)}
@@ -1624,6 +1632,187 @@ window.addEventListener('error', (e) => {
     window.print();
   }
 
+  /* ---------- cook mode: one step at a time, big text, screen kept awake, tap-to-start timers ---------- */
+  const cook = { id: null, i: 0, ing: false, timers: [], seq: 0, tick: 0, wake: null, wakeOk: null, audio: null, size: 1, leaving: false };
+  try { const s = parseInt(localStorage.getItem('kn-cook-size'), 10); if (s >= 0 && s <= 3) cook.size = s; } catch (e) { /* ignore */ }
+  const FRAC = { '½': 0.5, '¼': 0.25, '¾': 0.75 };
+  const qtyNum = (s) => { const m = /^(\d*(?:\.\d+)?)([½¼¾])?$/.exec(s); return m ? (parseFloat(m[1]) || 0) + (m[2] ? FRAC[m[2]] : 0) : 0; };
+  // finds "10 minutes", "4–5 min", "1½ hours", "30 seconds" in a step
+  const TIME_RE = /(\d+(?:\.\d+)?[½¼¾]?|[½¼¾])(?:\s*(?:–|—|-|to)\s*(\d+(?:\.\d+)?[½¼¾]?|[½¼¾]))?\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)(?![a-z])/gi;
+  function stepTimers(x) {
+    const out = [], seen = new Set();
+    for (const m of stepPlain(x).matchAll(TIME_RE)) {
+      const u = m[3][0].toLowerCase();
+      const sec = Math.round(qtyNum(m[1]) * (u === 'h' ? 3600 : u === 'm' ? 60 : 1)); // a range starts at its shorter time
+      const label = m[0].replace(/\s+/g, ' ').trim();
+      if (sec < 10 || sec > 86400 || seen.has(label)) continue;
+      seen.add(label); out.push({ label, sec });
+    }
+    return out;
+  }
+  const cookRec = () => state.data.recipes.find((x) => x.id === cook.id);
+  const cookLeft = (t) => Math.max(0, Math.ceil((t.end - Date.now()) / 1000));
+  const cookClock = (s) => {
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(x).padStart(2, '0');
+  };
+  const cookRunning = () => cook.timers.some((t) => !t.done);
+
+  function cookEl() {
+    let el = $('#cook');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'cook'; el.hidden = true;
+      el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Cook mode');
+      document.body.appendChild(el);
+      let x0 = 0, y0 = 0, t0 = 0; // swipe left for the next step, right for the previous one
+      el.addEventListener('touchstart', (e) => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); }, { passive: true });
+      el.addEventListener('touchend', (e) => {
+        const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+        if (Date.now() - t0 < 700 && Math.abs(dx) > 70 && Math.abs(dy) < 50) cookGo(dx < 0 ? 1 : -1);
+      }, { passive: true });
+    }
+    return el;
+  }
+  function openCook(id) {
+    const r = state.data.recipes.find((x) => x.id === id);
+    if (!r || !stepLines(r).length) return;
+    Object.assign(cook, { id, i: 0, ing: false, timers: [], seq: 0, wakeOk: null, leaving: false });
+    history.pushState({ open: id, cook: true }, '');
+    cookEl().hidden = false;
+    try { $('#app').inert = true; } catch (e) { /* ignore */ }
+    cookRender(); wakeOn();
+    clearInterval(cook.tick); cook.tick = setInterval(cookTick, 1000);
+  }
+  function cookTeardown() {
+    clearInterval(cook.tick);
+    cook.timers = []; cook.id = null; cook.leaving = false;
+    const el = $('#cook'); if (el) { el.hidden = true; el.innerHTML = ''; }
+    try { $('#app').inert = false; } catch (e) { /* ignore */ }
+    wakeOff();
+  }
+  function cookClose(finished) {
+    if (!cook.id) return;
+    if (cookRunning() && !confirm('A timer is still running. Leave cook mode and stop it?')) return;
+    cook.leaving = true;
+    if (history.state && history.state.cook) history.back(); else cookTeardown();
+    if (finished === true) toast('Enjoy your meal');
+  }
+  function cookGo(d) {
+    const r = cookRec(); if (!r) return;
+    const n = stepLines(r).length;
+    if (cook.ing) { cook.ing = false; cookRender(); return; }
+    if (d > 0 && cook.i >= n - 1) { cookClose(true); return; }
+    cook.i = Math.max(0, Math.min(n - 1, cook.i + d));
+    cookRender();
+  }
+  function cookBodyHtml(r) {
+    const steps = stepLines(r), f = state.portion / r.serves;
+    if (cook.ing) return `<h2 class="cookH">Ingredients</h2><div class="menu mk">${ingRows(r, f)}</div>`;
+    const tms = stepTimers(steps[cook.i]);
+    const btns = tms.map((t, k) => {
+      const run = cook.timers.some((x) => x.step === cook.i && x.label === t.label && !x.done);
+      return `<button type="button" class="btn ghost tmBtn" data-act="cookTimer" data-v="${k}"${run ? ' disabled' : ''}>${run ? 'Timer running' : 'Start timer'} &middot; ${esc(t.label)}</button>`;
+    }).join('');
+    return `<p class="cookN">Step ${cook.i + 1} of ${steps.length}</p><p class="cookStep">${stepHtml(steps[cook.i], f)}</p>${btns ? `<div class="cookTm">${btns}</div>` : ''}`;
+  }
+  function cookBodyRender() {
+    const r = cookRec(), b = $('#cookBody'); if (!r || !b) return;
+    b.innerHTML = cookBodyHtml(r);
+  }
+  function cookTimersRender() {
+    const box = $('#cookTimers'); if (!box) return;
+    box.hidden = !cook.timers.length;
+    box.innerHTML = cook.timers.map((t) => `<div class="tmChip${t.done ? ' done' : ''}" data-tid="${t.id}"><span class="tmName">Step ${t.step + 1} &middot; ${esc(t.label)}</span><b class="tmLeft">${t.done ? 'Done!' : cookClock(cookLeft(t))}</b><button type="button" class="tmX" data-act="cookTmX" data-v="${t.id}" aria-label="${t.done ? 'Dismiss' : 'Cancel'} timer">&times;</button></div>`).join('');
+  }
+  function cookRender() {
+    const r = cookRec(); if (!r) { cookTeardown(); return; }
+    const n = stepLines(r).length;
+    cook.i = Math.max(0, Math.min(n - 1, cook.i));
+    const sub = 'For ' + state.portion + ' ' + people(state.portion) + (r.time ? ' \u00b7 ' + r.time : '');
+    const wake = cook.wakeOk === true ? 'Screen stays on while you cook' : cook.wakeOk === false ? 'Screen may dim on this browser' : '';
+    cookEl().innerHTML = `
+      <div class="cookTop">
+        <button type="button" class="cookX" data-act="cookClose" aria-label="Close cook mode">&times;</button>
+        <div class="cookWho"><div class="cookName">${esc(r.name)}</div><div class="mu cookSub">${esc(sub)}</div></div>
+        <div class="cookTools">
+          <button type="button" class="btn ghost mini" data-act="cookFont" data-v="-1" aria-label="Smaller text">A&minus;</button>
+          <button type="button" class="btn ghost mini" data-act="cookFont" data-v="1" aria-label="Larger text">A+</button>
+          <button type="button" class="btn ghost mini${cook.ing ? ' on' : ''}" data-act="cookIng" aria-pressed="${cook.ing}">Ingredients</button>
+        </div>
+      </div>
+      <div class="cookBar" role="progressbar" aria-label="Progress" aria-valuemin="1" aria-valuemax="${n}" aria-valuenow="${cook.i + 1}"><i class="cookFill"></i></div>
+      <div class="cookTimers" id="cookTimers" hidden></div>
+      <div class="cookBody cs${cook.size}" id="cookBody">${cookBodyHtml(r)}</div>
+      <div class="cookNav">
+        <button type="button" class="btn ghost" data-act="cookPrev"${cook.i === 0 && !cook.ing ? ' disabled' : ''}>${cook.ing ? 'Back to steps' : 'Previous'}</button>
+        <button type="button" class="btn" data-act="cookNext">${cook.ing ? 'Back to steps' : cook.i === n - 1 ? 'Finish' : 'Next step'}</button>
+      </div>
+      <p class="mu cookWake" id="cookWake">${wake}</p>
+      <div class="sr" id="cookLive" aria-live="assertive"></div>`;
+    const fill = $('.cookFill', cookEl()); if (fill) fill.style.width = ((cook.i + 1) / n * 100) + '%';
+    cookTimersRender();
+  }
+  function cookStartTimer(k) {
+    const r = cookRec(); if (!r) return;
+    const t = stepTimers(stepLines(r)[cook.i])[k]; if (!t) return;
+    try { // created inside the tap so the browser lets the alarm make a sound later
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) { cook.audio = cook.audio || new AC(); if (cook.audio.state === 'suspended') cook.audio.resume(); }
+    } catch (e) { /* ignore */ }
+    cook.timers.push({ id: ++cook.seq, step: cook.i, label: t.label, end: Date.now() + t.sec * 1000, done: false, lastBeep: 0, beeps: 0 });
+    cookTimersRender(); cookBodyRender();
+  }
+  function cookAlarm() {
+    try { if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]); } catch (e) { /* ignore */ }
+    try {
+      const ac = cook.audio; if (!ac) return;
+      if (ac.state === 'suspended') ac.resume();
+      [0, 0.35, 0.7].forEach((d) => {
+        const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + d;
+        o.type = 'sine'; o.frequency.value = 880; o.connect(g); g.connect(ac.destination);
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.4, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25);
+        o.start(t0); o.stop(t0 + 0.3);
+      });
+    } catch (e) { /* ignore */ }
+  }
+  function cookTick() {
+    const now = Date.now(); let finished = false;
+    cook.timers.forEach((t) => {
+      if (t.done) { // keep reminding (every 8 s, for about 2 minutes) until it is dismissed
+        if (t.beeps < 15 && now - t.lastBeep >= 8000) { t.lastBeep = now; t.beeps++; cookAlarm(); }
+        return;
+      }
+      const left = cookLeft(t);
+      if (left <= 0) {
+        t.done = true; t.lastBeep = now; t.beeps = 1; finished = true; cookAlarm();
+        const live = $('#cookLive'); if (live) live.textContent = 'Timer finished: step ' + (t.step + 1) + ', ' + t.label;
+      } else {
+        const el = $('[data-tid="' + t.id + '"] .tmLeft'); if (el) el.textContent = cookClock(left);
+      }
+    });
+    if (finished) { cookTimersRender(); cookBodyRender(); }
+  }
+  async function wakeOn() {
+    try {
+      if ('wakeLock' in navigator) {
+        cook.wake = await navigator.wakeLock.request('screen'); cook.wakeOk = true;
+        cook.wake.addEventListener('release', () => { cook.wake = null; });
+      } else cook.wakeOk = false;
+    } catch (e) { cook.wakeOk = false; }
+    if (!cook.id) { wakeOff(); return; }
+    const w = $('#cookWake'); if (w) w.textContent = cook.wakeOk ? 'Screen stays on while you cook' : 'Screen may dim on this browser';
+  }
+  function wakeOff() { try { if (cook.wake) cook.wake.release(); } catch (e) { /* ignore */ } cook.wake = null; }
+  document.addEventListener('visibilitychange', () => {
+    if (cook.id && document.visibilityState === 'visible' && !cook.wake && 'wakeLock' in navigator) wakeOn();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (!cook.id) return;
+    if (e.key === 'Escape') { e.preventDefault(); cookClose(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); cookGo(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); cookGo(-1); }
+  });
+
   /* ---------- toast ---------- */
   let tt;
   function toast(m) {
@@ -1645,6 +1834,18 @@ window.addEventListener('error', (e) => {
       case 'rmPantry': commit({ ...state.data, pantry: state.data.pantry.filter((x) => x !== v) }); render(); break;
       case 'open': showDetail(v); break;
       case 'back': closeDetail(); break;
+      case 'cook': openCook(v); break;
+      case 'cookClose': cookClose(); break;
+      case 'cookNext': cookGo(1); break;
+      case 'cookPrev': cookGo(-1); break;
+      case 'cookIng': cook.ing = !cook.ing; cookRender(); break;
+      case 'cookFont':
+        cook.size = Math.max(0, Math.min(3, cook.size + Number(v)));
+        try { localStorage.setItem('kn-cook-size', String(cook.size)); } catch (err) { /* ignore */ }
+        { const b = $('#cookBody'); if (b) b.className = 'cookBody cs' + cook.size; }
+        break;
+      case 'cookTimer': cookStartTimer(Number(v)); break;
+      case 'cookTmX': cook.timers = cook.timers.filter((t) => t.id !== Number(v)); cookTimersRender(); cookBodyRender(); break;
       case 'edit': state.editId = v; clearOpen(); state.tab = 'add'; state.draft = draftFrom(state.data.recipes.find((x) => x.id === v)); view.scrollTop = 0; render(); break;
       case 'delete': removeRecipe(v); break;
       case 'pm': setPortion(state.portion - 1); break;

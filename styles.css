@@ -324,3 +324,41 @@ input.narrow { max-width: 110px; }
 .plan .secBar h2.sec { margin: 0; padding: 0; border: 0; }
 .secAct { display: flex; gap: 8px; }
 .btn.mini { display: inline-block; width: auto; flex: none; padding: 7px 14px; font-size: 13px; font-weight: 500; letter-spacing: 0; }
+
+/* ---------- cook mode ---------- */
+#toast { z-index: 40; }
+#cook { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 30; display: flex; flex-direction: column; background: var(--bg); padding-top: env(safe-area-inset-top, 0px); }
+#cook[hidden], #cook [hidden] { display: none; }
+#cook > * { width: 100%; max-width: 720px; margin-left: auto; margin-right: auto; }
+.cookTop, .cookBar, .cookTimers, .cookNav, .cookWake { flex: none; }
+.cookTop { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.cookX { flex: none; width: 44px; height: 44px; background: none; border: 1px solid var(--line2); border-radius: 2px; color: var(--text); font: inherit; font-size: 28px; line-height: 1; cursor: pointer; }
+.cookWho { flex: 1; min-width: 0; }
+.cookName { font-family: var(--serif); font-size: 19px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cookSub { font-size: 13px; }
+.cookTools { display: flex; gap: 6px; flex: none; }
+.cookTools .btn.mini { padding: 9px 10px; }
+.cookTools .btn.on, .cookTools .btn.on:hover { background: var(--text); border-color: var(--text); color: #FFF8EC; }
+.cookBar { height: 5px; background: var(--line); }
+.cookFill { display: block; height: 100%; background: var(--accent); transition: width .2s; }
+.cookTimers { display: flex; gap: 8px; padding: 10px 14px 0; overflow-x: auto; }
+.tmChip { flex: none; display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 12px; background: var(--panel); border: 1px solid var(--line2); border-radius: 2px; font-size: 15px; }
+.tmLeft { font-variant-numeric: tabular-nums; font-size: 20px; }
+.tmX { width: 36px; height: 36px; background: none; border: 0; color: inherit; font: inherit; font-size: 24px; line-height: 1; cursor: pointer; }
+.tmChip.done { background: var(--accent); border-color: var(--accent); color: #FFF8EC; animation: tmPulse 1s steps(2, jump-none) infinite; }
+@keyframes tmPulse { 50% { background: var(--text); border-color: var(--text); } }
+.cookBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 22px 22px 12px; }
+.cookN { color: var(--accent); font-family: var(--serif); font-style: italic; font-size: 22px; margin-bottom: 10px; }
+.cookStep { line-height: 1.45; max-width: none; }
+.cs0 .cookStep { font-size: clamp(19px, 5vw, 24px); }
+.cs1 .cookStep { font-size: clamp(24px, 6.6vw, 34px); }
+.cs2 .cookStep { font-size: clamp(30px, 8.4vw, 44px); }
+.cs3 .cookStep { font-size: clamp(36px, 10vw, 54px); }
+.cookH { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 26px; margin: 0 0 8px; }
+.cookTm { display: grid; gap: 10px; margin-top: 26px; }
+.tmBtn { font-size: 18px; padding: 16px; }
+.btn[disabled] { opacity: .55; cursor: default; }
+.cookNav { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; padding: 12px 14px 8px; }
+.cookNav .btn { padding: 20px 12px; font-size: 18px; }
+.cookWake { text-align: center; font-size: 13px; min-height: 1.5em; padding: 0 14px calc(10px + env(safe-area-inset-bottom, 0px)); }
+@media (prefers-reduced-motion: reduce) { .tmChip.done { animation: none; } .cookFill { transition: none; } }
