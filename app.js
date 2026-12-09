@@ -1012,6 +1012,7 @@ window.addEventListener('error', (e) => {
     return {
       id, name, cats, ing, serves, steps: str(r.steps, 4000), link: safeUrl(str(r.link, 200)), notes: str(r.notes, 4000),
       time: str(r.time, 30).trim(),
+      ...(r.fav === true ? { fav: true } : {}),
     };
   }
   function cleanPlan(p) {
@@ -1200,15 +1201,16 @@ window.addEventListener('error', (e) => {
       ${body}`;
   }
 
-  const matchCat = (r, c) => c === 'all' || (c === 'none' ? !r.cats.length : r.cats.includes(c));
+  const matchCat = (r, c) => c === 'all' || (c === 'fav' ? r.fav === true : c === 'none' ? !r.cats.length : r.cats.includes(c));
   const ctags = (r) => (r.cats.length ? `<div class="ctags">${r.cats.map((c) => `<span class="ctag">${esc(catLabel(c))}</span>`).join('')}</div>` : '');
   function listHtml() {
     const q = norm(state.q);
     const f = state.data.recipes.filter((r) => matchCat(r, state.cat) && (!q || norm(r.name).includes(q) || r.ing.some((i) => norm(i[0]).includes(q))));
+    if (!f.length && state.cat === 'fav' && !q) return '<p class="empty">No favourites yet. Open a recipe and tap the star to add it here.</p>';
     if (!f.length) return q || state.cat === 'all' ? '<p class="empty">Nothing found.</p>' : '<p class="empty">No recipes in this collection yet. Add one from New recipe and tick this collection.</p>';
     return f.map((r) => `<div class="dish tap" role="button" tabindex="0" data-act="open" data-v="${esc(r.id)}">
       <div>
-        <div class="dishT">${esc(r.name)}</div>
+        <div class="dishT">${r.fav ? '<span class="favMark" aria-label="Favourite">&#9733;</span> ' : ''}${esc(r.name)}</div>
         <div class="dishS mu">${r.ing.length} ingredients &middot; serves ${r.serves}${r.link ? '&nbsp;&nbsp;<span class="tag">Reel saved</span>' : ''}</div>
         ${ctags(r)}
       </div>
@@ -1216,14 +1218,14 @@ window.addEventListener('error', (e) => {
   }
   function bookView() {
     const recipes = state.data.recipes, counts = {};
-    let none = 0;
-    recipes.forEach((r) => { if (!r.cats.length) none++; r.cats.forEach((c) => { counts[c] = (counts[c] || 0) + 1; }); });
-    if (state.cat !== 'all' && !(state.cat === 'none' ? none : CATS.some((c) => c.id === state.cat))) state.cat = 'all';
+    let none = 0, favs = 0;
+    recipes.forEach((r) => { if (r.fav) favs++; if (!r.cats.length) none++; r.cats.forEach((c) => { counts[c] = (counts[c] || 0) + 1; }); });
+    if (state.cat !== 'all' && state.cat !== 'fav' && !(state.cat === 'none' ? none : CATS.some((c) => c.id === state.cat))) state.cat = 'all';
     const tile = (id, label, n) => `<button class="cat${state.cat === id ? ' on' : ''}" data-act="cat" data-v="${id}" aria-pressed="${state.cat === id}"><b>${esc(label)}</b><small>${n}</small></button>`;
-    const tiles = [tile('all', 'All recipes', recipes.length)]
+    const tiles = [tile('all', 'All recipes', recipes.length), tile('fav', '\u2605 Favourites', favs)]
       .concat(CATS.map((c) => tile(c.id, c.label, counts[c.id] || 0)))
       .concat(none ? [tile('none', 'Uncategorised', none)] : []).join('');
-    const title = state.cat === 'all' ? '' : `<h2 class="sec" id="catTitle">${esc(state.cat === 'none' ? 'Uncategorised' : catLabel(state.cat))}</h2>`;
+    const title = state.cat === 'all' ? '' : `<h2 class="sec" id="catTitle">${esc(state.cat === 'fav' ? 'Favourites' : state.cat === 'none' ? 'Uncategorised' : catLabel(state.cat))}</h2>`;
     return `
     <h1>The Collection</h1>
     <h2 class="sec first">Collections</h2>
@@ -1278,6 +1280,7 @@ window.addEventListener('error', (e) => {
     return `
       <button class="back" data-act="back">Back</button>
       <h1>${esc(r.name)}</h1>
+      <button class="favBtn${r.fav ? ' on' : ''}" data-act="fav" data-v="${esc(r.id)}" aria-pressed="${r.fav ? 'true' : 'false'}">${r.fav ? '&#9733; In your favourites' : '&#9734; Add to favourites'}</button>
       ${ctags(r)}
       ${stepLines(r).length ? `<button class="btn solo" data-act="cook" data-v="${esc(r.id)}">Start cooking</button>` : ''}
       ${url ? `<a class="btn solo" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open saved reel</a>` : ''}
@@ -1569,6 +1572,7 @@ window.addEventListener('error', (e) => {
       id: state.editId || 'r' + Date.now().toString(36),
       name: d.name.trim().slice(0, 80), serves, cats: CATS.map((c) => c.id).filter((id) => d.cats.includes(id)), ing, steps: d.steps.trim(), time: d.time.trim().slice(0, 30), link: safeUrl(d.link), notes: d.notes.trim(),
     };
+    if (state.editId) { const was = state.data.recipes.find((x) => x.id === state.editId); if (was && was.fav) rec.fav = true; }
     commit({
       ...state.data,
       recipes: state.editId ? state.data.recipes.map((x) => (x.id === state.editId ? rec : x)) : [rec, ...state.data.recipes],
@@ -2343,6 +2347,14 @@ window.addEventListener('error', (e) => {
         break;
       }
       case 'open': showDetail(v); break;
+      case 'fav': {
+        const r = state.data.recipes.find((x) => x.id === v); if (!r) break;
+        const on = !r.fav, top = view.scrollTop;
+        commit({ ...state.data, recipes: state.data.recipes.map((x) => { if (x.id !== v) return x; const y = { ...x }; if (on) y.fav = true; else delete y.fav; return y; }) });
+        render(); view.scrollTop = top;
+        toast(on ? 'Added to favourites' : 'Removed from favourites');
+        break;
+      }
       case 'back': closeDetail(); break;
       case 'cook': openCook(v); break;
       case 'scan': openScan(); break;

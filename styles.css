@@ -399,3 +399,8 @@ input[type="date"] { min-height: 48px; text-align: left; }
 .scanFound { font-size: 18px; margin-top: 4px; }
 .scanForm .row.even { margin-top: 22px; }
 .scanBody .row { margin-top: 22px; }
+/* favourites */
+.favBtn { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 14px; padding: 8px 14px; border: 1px solid var(--line2); border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; }
+.favBtn:hover { color: var(--text); border-color: var(--accent); }
+.favBtn.on { color: var(--accent); border-color: var(--accent); }
+.favMark { color: var(--accent); font-size: .72em; vertical-align: .12em; }
