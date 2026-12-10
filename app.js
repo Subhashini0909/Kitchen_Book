@@ -1287,7 +1287,7 @@ window.addEventListener('error', (e) => {
         : '<p class="empty">Nothing in your collection uses those yet. Try another ingredient, or add a new recipe.</p>';
     return `
       <div class="hero">
-        <h1>What shall we cook tonight?</h1>
+        <h1>What shall we cook ${whenWord()}?</h1>
         <p class="lede">Tell me what is in your kitchen.</p>
       </div>
       <div class="row">
@@ -1301,6 +1301,13 @@ window.addEventListener('error', (e) => {
       ${body}`;
   }
 
+  function whenWord() {
+    const h = new Date().getHours();
+    if (h >= 5 && h < 12) return 'this morning';
+    if (h >= 12 && h < 17) return 'this afternoon';
+    if (h >= 17 && h < 21) return 'this evening';
+    return 'tonight';
+  }
   const matchCat = (r, c) => c === 'all' || (c === 'fav' ? r.fav === true : c === 'none' ? !r.cats.length : r.cats.includes(c));
   const ctags = (r) => (r.cats.length ? `<div class="ctags">${r.cats.map((c) => `<span class="ctag">${esc(catLabel(c))}</span>`).join('')}</div>` : '');
   function listHtml() {
