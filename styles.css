@@ -418,3 +418,10 @@ input[type="date"] { min-height: 48px; text-align: left; }
 .pips i.on { background: var(--ok); }
 .nuB { margin-top: 14px; font-size: 17px; line-height: 1.55; max-width: 56ch; }
 .nuD { margin-top: 10px; font-size: 13px; line-height: 1.5; max-width: 60ch; }
+/* ---------- collections in the right-hand space on wide screens ---------- */
+@media screen and (min-width: 1280px) {
+  #view:has(.cats) { padding-left: max(48px, calc((100% - 1060px) / 2)); padding-right: calc(340px + max(48px, calc((100% - 1060px) / 2))); }
+  #view .catHead { display: none; }
+  #view .cats { position: fixed; top: 0; right: 0; bottom: 0; width: 340px; margin: 0; padding: 24px 20px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); z-index: 5; }
+  #view .cats .cat { flex: none; min-height: 0; padding: 7px 12px; }
+}

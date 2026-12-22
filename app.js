@@ -1751,7 +1751,7 @@ window.addEventListener('error', (e) => {
     const title = state.cat === 'all' ? '' : `<h2 class="sec" id="catTitle">${esc(state.cat === 'fav' ? 'Favourites' : state.cat === 'none' ? 'Uncategorised' : catLabel(state.cat))}</h2>`;
     return `
     <h1>The Collection</h1>
-    <h2 class="sec first">Collections</h2>
+    <h2 class="sec first catHead">Collections</h2>
     <div class="cats">${tiles}</div>
     <input class="search" id="q" placeholder="Search dish or ingredient" maxlength="40" value="${esc(state.q)}" autocomplete="off" aria-label="Search recipes">
     ${title}
@@ -2913,7 +2913,13 @@ window.addEventListener('error', (e) => {
       case 'pp': setPortion(state.portion + 1); break;
       case 'pset': setPortion(+v); break;
       case 'save': save(); break;
-      case 'cat': state.cat = v; render(); break;
+      case 'cat': {
+        const top = (view.querySelector('.cats') || {}).scrollTop || 0;
+        state.cat = v; render();
+        const now = view.querySelector('.cats'); if (now) now.scrollTop = top;
+        if (matchMedia('(min-width: 1280px)').matches) scrollTo(0, 0);
+        break;
+      }
       case 'toggleCat': {
         const d = state.draft; if (!d || !CATS.some((c) => c.id === v)) break;
         d.cats = d.cats.includes(v) ? d.cats.filter((x) => x !== v) : d.cats.concat(v);
