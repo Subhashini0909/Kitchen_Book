@@ -989,6 +989,118 @@ window.addEventListener('error', (e) => {
     Object.keys(HEALTH_OLD).forEach((c) => { if (HEALTH_OLD[c].includes(r.name) && !r.cats.includes(c)) r.cats.push(c); });
     if ((/sprout/i.test(r.name) || r.ing.some((i) => /sprout/i.test(i[0]))) && !r.cats.includes('sprouts')) r.cats.push('sprouts');
   });
+  // Nutrition highlights (rough levels per typical serving: 1 = low, 2 = medium, 3 = high) for the recipes in the health collections.
+  const NUTR_KEYS = ['Folate (folic acid)', 'Protein', 'Iron', 'Healthy fats', 'Fibre', 'Calcium'];
+  const NUTR_LEVEL = ['', 'Low', 'Medium', 'High'];
+  const NUTR_DATA = {
+  "Ragi Dosa": ["223133", "Ragi is one of the best plant sources of calcium and is also a good source of iron and fibre, which makes it a good choice for bones and for keeping iron up."],
+  "Ragi Koozh": ["212123", "A light, cooling ragi porridge with calcium and iron. The buttermilk adds a little protein and friendly bacteria."],
+  "Ragi Kali": ["223133", "Dense in calcium, iron and fibre, and very filling. The ghee adds a small amount of fat that helps absorb vitamins A and D."],
+  "Ellu Sadam (Sesame Rice)": ["112212", "Sesame adds calcium, iron, zinc and healthy unsaturated fats to plain rice."],
+  "Kollu Rasam (Horse Gram)": ["222121", "Horse gram is rich in iron, protein and fibre, and the rasam is warming and light on the stomach."],
+  "Paruppu (Plain Dal)": ["322121", "Toor dal gives plant protein, folate and iron, and is easy to digest. Add lemon juice to help absorb the iron."],
+  "Keerai Kootu": ["322122", "Leafy greens cooked with dal give folate, iron, calcium and fibre in one dish."],
+  "Murungai Keerai Soup": ["212113", "Drumstick leaves are rich in calcium and also give iron and vitamins A and C."],
+  "Carrot Poriyal": ["111121", "Carrots give beta-carotene (vitamin A) and fibre. A light side dish."],
+  "Keerai Masiyal": ["322122", "Greens mashed with moong dal give folate, iron, calcium and fibre. Cook the greens fully."],
+  "Pepper Chicken (Milagu Kozhi)": ["132111", "Chicken is high in protein and also gives iron, zinc and B vitamins."],
+  "Meen Varuval (Fish Fry)": ["131211", "Fish gives high-quality protein and healthy fats. Oily fish such as sardine and mackerel have the most omega-3."],
+  "Muttai Kuzhambu (Egg Curry)": ["222211", "Eggs give complete protein, folate, choline and iron."],
+  "Muttai Podimas (Egg Bhurji)": ["222211", "Eggs give complete protein, folate, choline and iron. Cook until fully set."],
+  "Chicken Soup (Kozhi Rasam)": ["121111", "Warming and easy to digest. Gives some protein and fluids, so it is a good choice when you feel unwell."],
+  "Sundal (Kondakadalai)": ["322131", "Chickpeas are rich in folate and fibre and give plant protein and iron."],
+  "Peanut Sundal": ["221321", "Peanuts give healthy unsaturated fats, plant protein and folate."],
+  "Sprouts Sundal": ["322131", "Sprouted green gram is high in folate and fibre, with plant protein and iron."],
+  "Verkadalai Urundai (Peanut Jaggery Balls)": ["222321", "Peanuts give healthy fats and protein and jaggery adds a little iron. Energy-dense, so keep portions small."],
+  "Ragi Malt": ["112123", "A calcium-rich drink. Ragi adds iron and fibre and the milk adds protein."],
+  "Kollu Sadam (Horse Gram Rice)": ["222121", "Horse gram adds iron, protein and fibre to rice."],
+  "Vegetable Kanji (Rice Gruel)": ["111111", "Light and gentle on the stomach, and useful when appetite is low. Not a rich source of any one nutrient."],
+  "Pesarattu (Andhra Green Moong Dosa)": ["322131", "Whole green gram is high in folate and fibre and gives plant protein with little fat."],
+  "Ragi Idli": ["222123", "Steamed, so low in fat. Ragi adds calcium, iron and fibre and urad dal adds protein."],
+  "Kadala Curry (Kerala Black Chickpea Curry)": ["323132", "Black chickpeas are rich in iron, folate, protein and fibre."],
+  "Vegetable Khichdi": ["221121", "Rice and dal together give a complete set of amino acids, plus folate and fibre from the dal and vegetables."],
+  "Paneer Bhurji Sandwich": ["131212", "Paneer gives protein and calcium. Wholemeal bread adds more fibre."],
+  "Palak Pulao (Spinach Rice)": ["212121", "Spinach adds folate, iron and vitamin A to rice."],
+  "Beetroot Rice": ["212121", "Beetroot gives folate and fibre and a natural colour."],
+  "Soya Chunks Pulao": ["132121", "Soya chunks are one of the richest plant sources of protein, and also give iron and fibre."],
+  "Palak Khichdi": ["322122", "Spinach and dal give folate, iron, calcium and protein in an easy-to-digest one-pot meal."],
+  "Dal Palak": ["322132", "Dal and spinach together give folate, plant protein, iron and fibre."],
+  "Rajma Masala": ["333132", "Kidney beans are rich in folate, iron, protein and fibre. Tomato and a squeeze of lemon add vitamin C, which helps iron absorption."],
+  "Chana Masala": ["333132", "Chickpeas are rich in folate, iron, protein and fibre. A squeeze of lemon helps absorb the iron."],
+  "Keema Matar": ["233221", "Mince is high in protein and in well-absorbed (haem) iron. Peas add folate and fibre."],
+  "Spinach Soup (Palak Soup)": ["312122", "Spinach is rich in folate and gives iron, calcium and vitamins A and K. Light and soothing."],
+  "Poha (Aval Upma)": ["113111", "Flattened rice is a good source of iron. Add peanuts for healthy fats and lemon juice to help absorb the iron."],
+  "Moong Dal Chilla": ["332121", "Moong dal is high in folate and plant protein and low in fat. A good light breakfast."],
+  "Paneer Bhurji": ["131213", "Paneer gives high-quality protein and calcium. Higher in fat, so enjoy it in moderate portions."],
+  "Sprouts Salad (Moong Sprouts)": ["322131", "Sprouts are high in folate and fibre and give plant protein. Steam them lightly if you are pregnant, a child or elderly."],
+  "Chickpea Salad (Chana Salad)": ["322131", "Chickpeas give folate, protein, iron and fibre, and the raw vegetables add vitamin C."],
+  "Beetroot Carrot Salad": ["211121", "Beetroot gives folate and carrots give vitamin A. Fresh and high in fibre."],
+  "Paneer Salad Bowl": ["131223", "Paneer gives protein and calcium and the vegetables add fibre."],
+  "Boiled Egg Salad": ["232211", "Eggs give protein, folate, iron and choline, and the vegetables add vitamin C and fibre."],
+  "Grilled Chicken Salad": ["232121", "Grilled chicken gives lean protein and iron, and the vegetables add folate and fibre."],
+  "Kala Chana Salad (Black Chickpea)": ["323131", "Black chickpeas are rich in iron, folate, protein and fibre."],
+  "Rajma Salad (Kidney Bean)": ["322131", "Kidney beans give folate, protein, iron and fibre. Add lemon juice to help absorb the iron."],
+  "Tuna Salad": ["131211", "Tuna gives high-quality protein and omega-3 fats. Limit tuna during pregnancy because of mercury, and ask your doctor how much is fine."],
+  "Orange Carrot Salad": ["211121", "Vitamin C from the orange helps your body absorb iron from other foods, and carrots give vitamin A."],
+  "Palak Paneer": ["332223", "Spinach gives folate and iron and paneer gives protein and calcium."],
+  "Matar Paneer": ["231223", "Paneer gives protein and calcium and green peas add folate and fibre."],
+  "Dal Makhani": ["333132", "High in plant protein, folate and iron, but also made with butter and cream, so it is better in smaller portions."],
+  "Paneer Dosa": ["121212", "Paneer filling adds protein and calcium to a light fermented dosa."],
+  "Palak Dosa (Spinach Dosa)": ["222121", "Spinach adds folate, iron and vitamin A to a fermented dosa that is easy to digest."],
+  "Moong Dal Idli": ["221121", "Steamed and low in fat, with plant protein and folate from the moong dal."],
+  "Moong Dal Khichdi": ["322121", "Moong dal is high in folate and plant protein and is gentle on the stomach."],
+  "Dal Tadka Khichdi": ["322121", "Dal and rice together give complete protein. Folate and iron come from the dal."],
+  "Keerai Poriyal (Spinach Poriyal)": ["312122", "Spinach is rich in folate and gives iron, calcium and vitamins A and K. Cook it fully."],
+  "Beetroot Poriyal": ["211121", "Beetroot gives folate and fibre. A simple side dish to add colour to a meal."],
+  "Murungai Keerai Poriyal (Drumstick Leaf Poriyal)": ["212123", "Drumstick leaves are rich in calcium and give iron and vitamins A and C."],
+  "Egg Masala Curry": ["222211", "Eggs give complete protein, folate, choline and iron."],
+  "Masoor Dal (Red Lentil Dal)": ["323121", "Red lentils are high in iron and folate and give plant protein. They cook quickly and are easy to digest."],
+  "Carrot Ginger Soup": ["111121", "Carrots give beta-carotene (vitamin A) and fibre, and ginger makes it warm and soothing."],
+  "Mutton Elumbu Soup (Bone Soup)": ["122112", "A warming soup that gives some minerals and protein from the bones and meat. Use it as comfort food and not as a main protein source."],
+  "Chicken Saagwala (Chicken in Spinach Gravy)": ["332122", "Chicken gives protein and iron and spinach adds folate, iron and calcium."],
+  "Mutton Liver Fry (Aattu Eeral Varuval)": ["333111", "Liver is among the richest sources of iron and folate. It is also very high in vitamin A, so eat small portions only occasionally and avoid it during pregnancy."],
+  "Dry Fruit Laddu (Dates and Nuts)": ["222332", "Nuts give healthy fats and fibre and dates give iron and potassium. Energy-dense, so keep portions small."],
+  "How to Sprout Moong, Chickpeas and Horse Gram (Home Sprouting)": ["322131", "Sprouting can raise some vitamins such as folate and vitamin C and makes legumes easier to digest. Steam or boil sprouts before eating."],
+  "Sprouts Usal (Matki Curry)": ["323131", "Sprouted beans give folate, iron, plant protein and fibre. Tomato helps with vitamin C for iron absorption."],
+  "Sprouts Pulao": ["221121", "Sprouts add folate, protein and fibre to rice."],
+  "Sprouts Paratha": ["222131", "Sprouts add folate, protein and fibre to a whole wheat paratha."],
+  "Sprouts Cutlet (Sprouts Tikki)": ["222121", "Sprouts give folate and protein. Shallow frying keeps the fat lower than deep frying."],
+  "Sprouts Soup (Moong Sprouts Soup)": ["322121", "Light and warming, with folate, plant protein and fibre from sprouted green gram."],
+  "Cherupayar Thoran (Sprouted Green Gram Thoran)": ["322231", "Sprouted green gram gives folate, protein and fibre, and the coconut adds some healthy fat."],
+  "Sprouts Sandwich": ["221121", "Sprouts give folate and protein, and the vegetables add vitamin C and fibre."],
+  "Tofu Bhurji (Scrambled Tofu)": ["232223", "Tofu is a complete plant protein with calcium and iron and has no cholesterol."],
+  "Soya Chunks Masala (Meal Maker Curry)": ["233132", "Soya chunks are among the richest plant sources of protein, and give iron and fibre."],
+  "Besan Paneer Chilla": ["332222", "Gram flour is high in folate and protein, and paneer adds more protein and calcium."],
+  "Peanut Butter Banana Protein Smoothie": ["121222", "Peanut butter gives healthy fats and protein, milk gives calcium, and banana gives potassium."],
+  "Sattu Sharbat (Roasted Gram Flour Drink)": ["222121", "Roasted gram flour gives plant protein, fibre and iron. A filling, cooling drink with no cooking."],
+  "Sattu Paratha": ["222131", "Sattu adds plant protein, iron and fibre to a whole wheat paratha."],
+  "Chicken and Vegetable Stir Fry (High-Protein)": ["232121", "Chicken breast gives lean protein and the vegetables add folate, vitamin C and fibre."],
+  "Veggie Egg White Omelette": ["131111", "Egg whites are almost pure protein with very little fat, and the vegetables add vitamin C."],
+  "Hung Curd Dip (High-Protein Dip)": ["121113", "Hung curd is thicker and higher in protein than regular curd and is a good source of calcium and friendly bacteria."],
+  "Mixed Lentil Soup (Protein Soup)": ["322131", "Three dals together give plant protein, folate, iron and fibre."],
+  "Beetroot Pomegranate Juice": ["212111", "Beetroot gives folate, and pomegranate and lemon add vitamin C, which helps iron absorption. Juice has less fibre than whole fruit."],
+  "Beetroot Paratha": ["222131", "Beetroot adds folate and fibre to a whole wheat paratha."],
+  "Ragi Dates Laddu": ["223233", "Ragi gives calcium and iron, dates give iron and fibre and almonds give healthy fats. No added sugar."],
+  "Ellu Urundai (Sesame Jaggery Laddu)": ["223323", "Sesame is rich in calcium, iron, zinc and healthy fats, and jaggery adds a little more iron. Energy-dense."],
+  "Spinach Egg Bhurji": ["332212", "Spinach gives folate and iron and eggs give protein and choline. A good combination, and vitamin C from lemon helps absorb the iron."],
+  "Palak Moong Dal Soup (Spinach Moong Soup)": ["322122", "Spinach and moong dal give folate, iron, calcium and protein in a light soup."],
+  "Palak Chana Salad (Warm Spinach Chickpea Salad)": ["323132", "Spinach and chickpeas give folate, iron, protein and fibre, and lemon helps absorb the iron."],
+  "Badam Khajur Milk (Almond Dates Milk)": ["122223", "Milk gives calcium and protein, dates give iron and almonds give healthy fats and vitamin E."],
+  "Ragi Roti (Finger Millet Flatbread)": ["223133", "Ragi is rich in calcium and gives iron and fibre."],
+  "Vegetable Dalia Khichdi (Broken Wheat Khichdi)": ["222131", "Broken wheat is high in fibre, which helps with digestion. Moong dal and vegetables add folate and protein."],
+  "Mathi Meen Curry (Sardine Curry)": ["132313", "Sardines are rich in omega-3 fats and protein and are low in mercury. The soft bones add calcium."],
+  "Chicken Spinach Soup": ["232111", "Chicken gives protein and iron and spinach adds folate. Light and easy to digest."],
+  "Sweet Potato Chaat (Steamed)": ["211131", "Sweet potato gives fibre and beta-carotene (vitamin A) and is filling without being heavy."],
+  "Ginger Lemon Sip (for Nausea)": ["111111", "Ginger may ease nausea and lemon adds vitamin C. A soothing drink, not a source of other nutrients."],
+  "Curd Fruit and Nut Bowl": ["221223", "Curd gives calcium, protein and friendly bacteria, fruit gives vitamins and almonds give healthy fats."],
+  "Ginger Jaggery Tea (Inji Karupatti Tea)": ["111111", "Warm and soothing. Jaggery adds a small amount of iron, but this drink is mainly for comfort."],
+  "Jeera Saunf Ajwain Water (Digestive Tea)": ["111111", "A traditional warm drink for bloating and digestion. It is not a source of nutrients."],
+  "Banana Walnut Smoothie": ["221322", "Walnuts give plant omega-3 fats, banana gives potassium and magnesium and milk gives calcium and protein."],
+  "Roasted Pumpkin Soup": ["111121", "Pumpkin gives beta-carotene (vitamin A) and fibre. Warm and easy to digest."],
+  "Flax and Pumpkin Seed Laddu": ["223332", "Flax gives plant omega-3 fats and fibre and pumpkin seeds give iron, zinc and magnesium. Energy-dense, so keep portions small."],
+  };
+  const TN_NUTR = new Map();
+  TN_RECIPES.forEach((r) => { const e = NUTR_DATA[r.name]; if (e) TN_NUTR.set(r.id, { lv: e[0].split('').map(Number), text: e[1] }); });
   // Quick & Lunch Box is for meals and tiffin: never chutneys, sides, salads, snacks, sweets, drinks, baked or air-fryer items, rasam, soups or kuzhambu.
   const NOT_QUICK = (r) => r.cats.some((c) => ['chutney', 'side', 'sweet', 'drinks', 'salad', 'snack', 'airfryer', 'oven', 'baking'].includes(c)) || /rasam|soup|kuzhambu/i.test(r.name);
   TN_RECIPES.forEach((r) => { if (NOT_QUICK(r)) r.cats = r.cats.filter((c) => c !== 'quick'); });
@@ -1613,6 +1725,16 @@ window.addEventListener('error', (e) => {
     view.querySelectorAll('[data-act="pset"]').forEach((b) => { const on = +b.dataset.v === state.portion; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   }
 
+  function nutrBox(r) {
+    const n = TN_NUTR.get(r.id);
+    if (!n) return '';
+    const cells = NUTR_KEYS.map((k, i) => {
+      const v = n.lv[i];
+      return `<div class="nu"><span class="nuL">${esc(k)}</span><span class="nuV nuv${v}">${NUTR_LEVEL[v]}</span><span class="pips" aria-hidden="true"><i class="${v > 0 ? 'on' : ''}"></i><i class="${v > 1 ? 'on' : ''}"></i><i class="${v > 2 ? 'on' : ''}"></i></span></div>`;
+    }).join('');
+    return `<h2 class="sec">Nutrition highlights</h2><div class="nutr" role="group" aria-label="Nutrition highlights for one serving">${cells}</div><p class="nuB">${esc(n.text)}</p><p class="nuD mu">Levels are rough estimates for one typical serving, based on the main ingredients. They are a guide, not lab values, and not medical advice.</p>`;
+  }
+
   function detailView(r) {
     const url = safeUrl(r.link);
     const f = state.portion / r.serves;
@@ -1628,6 +1750,7 @@ window.addEventListener('error', (e) => {
       <div class="menu mk" id="ingBox">${ingRows(r, f)}</div>
       ${stepLines(r).length ? `<h2 class="sec">Method</h2>${r.time ? `<p class="cookTime"><span class="mu">Cooking time</span> ${esc(r.time)}</p>` : ''}<ol class="steps" id="stepsBox">${stepItems(r, f)}</ol>` : ''}
       ${r.notes ? `<h2 class="sec">Notes</h2><div class="notes">${esc(r.notes)}</div>` : ''}
+      ${nutrBox(r)}
       <div class="row even">
         <button class="btn ghost" data-act="edit" data-v="${esc(r.id)}">Edit</button>
         <button class="btn danger" data-act="delete" data-v="${esc(r.id)}">Delete</button>
