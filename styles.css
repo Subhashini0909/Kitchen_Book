@@ -452,7 +452,8 @@ input[type="date"] { min-height: 48px; text-align: left; }
 .fold summary { cursor: pointer; padding: 14px 16px; border: 1px solid var(--line); font-size: 18px; }
 .fold[open] summary { margin-bottom: 16px; }
 @media (min-width: 1100px) {
-  #view:has(.recipeCols) { max-width: 1160px; width: 100%; justify-self: center; padding-left: 48px; padding-right: 48px; box-sizing: border-box; }
+  #view:has(.recipeCols) { padding-left: max(48px, calc((100% - 1064px) / 2)); padding-right: max(48px, calc((100% - 1064px) / 2)); }
   .recipeCols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 56px; align-items: start; }
-  .recipeCols > section:first-child { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; padding-bottom: 16px; }
+  .recipeCols > section:first-child { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; scrollbar-width: none; padding-bottom: 16px; }
+  .recipeCols > section:first-child::-webkit-scrollbar { display: none; }
 }
