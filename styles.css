@@ -457,3 +457,12 @@ input[type="date"] { min-height: 48px; text-align: left; }
   .recipeCols > section:first-child { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; scrollbar-width: none; padding-bottom: 16px; }
   .recipeCols > section:first-child::-webkit-scrollbar { display: none; }
 }
+/* ---------- floating "New recipe" button (Collection screen) ---------- */
+.fabDock { position: relative; height: 0; z-index: 6; }
+.fab { position: absolute; right: 18px; bottom: 16px; width: 58px; height: 58px; padding: 0; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--accent); color: #FFF8EC; box-shadow: 0 6px 16px rgba(58, 42, 31, .28); cursor: pointer; }
+.fab[hidden] { display: none; }
+.fab svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+@media (max-width: 899px) { #view:has(.cats) { padding-bottom: 96px; } }
+@media (min-width: 900px) { .fabDock { grid-column: 2; grid-row: 3; align-self: end; } .fab { right: 32px; bottom: 32px; } }
+@media screen and (min-width: 1280px) { .fab { right: 372px; } }
+@media print { .fabDock { display: none; } }

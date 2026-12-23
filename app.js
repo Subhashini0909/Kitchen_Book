@@ -2261,7 +2261,7 @@ window.addEventListener('error', (e) => {
     const f = state.data.recipes.filter((r) => matchCat(r, state.cat) && found(r));
     if (q) f.sort((a, b) => found(b) - found(a));
     if (!f.length && state.cat === 'fav' && !q) return '<p class="empty">No favourites yet. Open a recipe and tap the star to add it here.</p>';
-    if (!f.length) return q || state.cat === 'all' ? '<p class="empty">Nothing found.</p>' : '<p class="empty">No recipes in this collection yet. Add one from New recipe and tick this collection.</p>';
+    if (!f.length) return q || state.cat === 'all' ? '<p class="empty">Nothing found.</p>' : '<p class="empty">No recipes in this collection yet. Add one with the + button and tick this collection.</p>';
     return f.map((r) => `<div class="dish tap" role="button" tabindex="0" data-act="open" data-v="${esc(r.id)}">
       <div>
         <div class="dishT">${r.fav ? '<span class="favMark" aria-label="Favourite">&#9733;</span> ' : ''}${esc(r.name)}</div>
@@ -2431,6 +2431,7 @@ window.addEventListener('error', (e) => {
         ? `<textarea id="f-${k}" data-k="${k}" maxlength="4000" placeholder="${esc(ph)}">${esc(d[k])}</textarea>`
         : `<input id="f-${k}" data-k="${k}" maxlength="200" placeholder="${esc(ph)}" value="${esc(d[k])}" ${attrs}>`);
     return `
+      <button class="back" data-act="tab" data-v="book">Back</button>
       <h1>${state.editId ? 'Edit recipe' : 'New recipe'}</h1>
       <p class="lede">Saw a reel? Save its link to find it again.</p>
       ${fld('Dish name', 'name', 'Paneer butter masala', false)}
@@ -2676,7 +2677,8 @@ window.addEventListener('error', (e) => {
     if (r) { if (state.portionFor !== r.id) { state.portionFor = r.id; state.portion = r.serves; } } else state.portionFor = null;
     view.innerHTML = r ? detailView(r) : state.tab === 'find' ? findView() : state.tab === 'plan' ? planView() : state.tab === 'book' ? bookView() : state.tab === 'profile' ? '<h1>Profile</h1><div id="appbox"></div>' : formView();
     view.querySelectorAll('.fill').forEach((el) => { el.style.width = el.dataset.w + '%'; });
-    document.querySelectorAll('#nav .navI').forEach((b) => b.classList.toggle('on', b.dataset.v === state.tab && !r));
+    document.querySelectorAll('#nav .navI').forEach((b) => b.classList.toggle('on', b.dataset.v === (state.tab === 'add' ? 'book' : state.tab) && !r));
+    $('#fab').hidden = !!r || state.tab !== 'book';
     if (!r && state.tab === 'profile') updateAppBox();
   }
 
