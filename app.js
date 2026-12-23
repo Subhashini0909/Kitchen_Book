@@ -2407,7 +2407,7 @@ window.addEventListener('error', (e) => {
       <button class="favBtn${r.fav ? ' on' : ''}" data-act="fav" data-v="${esc(r.id)}" aria-pressed="${r.fav ? 'true' : 'false'}">${r.fav ? '&#9733; In your favourites' : '&#9734; Add to favourites'}</button>
       ${ctags(r)}
       ${stepLines(r).length ? `<button class="btn solo" data-act="cook" data-v="${esc(r.id)}">Start cooking</button>` : ''}
-      ${url ? `<a class="btn solo" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open saved reel</a>` : ''}
+      ${ytId(url) ? `<button class="btn ghost solo" data-act="ytPlay" data-v="${ytId(url)}">Play video</button>` : url ? `<a class="btn solo" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open saved reel</a>` : ''}
       <div class="recipeCols"><section>
       <h2 class="sec">Ingredients</h2>
       ${portionBox(r)}
@@ -2434,6 +2434,7 @@ window.addEventListener('error', (e) => {
       <button class="back" data-act="tab" data-v="book">Back</button>
       <h1>${state.editId ? 'Edit recipe' : 'New recipe'}</h1>
       <p class="lede">Saw a reel? Save its link to find it again.</p>
+      ${state.editId ? '' : ytBox(d)}
       ${fld('Dish name', 'name', 'Paneer butter masala', false)}
       <label class="label" for="f-serves">This recipe is written for (number of people)</label>
       <input id="f-serves" class="narrow" data-k="serves" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="2" value="${esc(d.serves)}">
@@ -2450,6 +2451,122 @@ window.addEventListener('error', (e) => {
       ${fld('Notes', 'notes', 'Tips, spice level…', true)}
       <div id="err" class="err" role="alert"></div>
       <div class="row even"><button class="btn" data-act="save">Save recipe</button></div>`;
+  }
+
+  /* ---------- recipes from YouTube ---------- */
+  const ytId = (u) => {
+    const m = String(u || '').match(/(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})(?![\w-])/i);
+    return m ? m[1] : '';
+  };
+  const ytKey = () => (window.KN_CONFIG && window.KN_CONFIG.YOUTUBE_API_KEY) || '';
+
+  // Reads the ingredient and method sections of a video description. It copies only what is written there.
+  function parseDescription(text) {
+    const ing = [], steps = [];
+    let mode = '';
+    String(text || '').split(/\r?\n/).forEach((raw) => {
+      let line = raw.trim();
+      if (!line) return;
+      const head = line.replace(/^[^\p{L}\p{N}]+/u, '');
+      const short = head.length < 60;
+      if (short && /^(ingredients?\b|you(?:'|’)?ll need|தேவையான)/i.test(head)) { mode = 'ing'; return; }
+      if (short && /^(method|instructions?|directions?|preparation|steps?\s*(?:to|:|$)|how to (make|cook|prepare)|செய்முறை)/i.test(head)) { mode = 'steps'; return; }
+      if (/https?:\/\/|www\.|^#|subscribe|follow (me|us)|instagram|facebook/i.test(line)) { mode = ''; return; }
+      line = line.replace(/^(?:step\s*\d+\s*[:.)-]?|\d{1,2}[.)](?=\s)|[^\p{L}\p{N}(]+)\s*/iu, '').trim();
+      if (!line) return;
+      if (mode === 'steps') steps.push(line);
+      else if (mode === 'ing' && line.length <= 100 && !/:$/.test(line)) {
+        const pair = line.match(/^(.+?)\s*(?:\s[-–—]\s|[:–—])\s*(.+)$/);
+        const front = line.match(/^((?:\d[\d\/.\s-]*|[¼½¾⅓⅔]\s*)(?:(?:cups?|tbsp|tsp|tablespoons?|teaspoons?|kg|g|grams?|ml|l|litres?|pinch|nos?)\b\.?)?)\s*(?:of\s+)?(.+)$/i);
+        ing.push(pair ? pair[1] + ' - ' + pair[2] : front ? front[2] + ' - ' + front[1].trim() : line);
+      }
+    });
+    return { ing: ing.join('\n'), steps: steps.join('\n').slice(0, 4000) };
+  }
+
+  // fills only the boxes that are still empty, so nothing the user typed is overwritten
+  function fillDraft(found) {
+    const d = state.draft, done = [];
+    [['name', 'name'], ['ing', 'ingredients'], ['steps', 'method']].forEach(([k, label]) => {
+      if (found[k] && !String(d[k]).trim()) { d[k] = found[k]; done.push(label); }
+    });
+    return done;
+  }
+  const ytSay = (m) => { if (state.draft) { state.draft.ytMsg = m; render(); } };
+
+  // used when the description lacks the recipe: the server asks AI to watch the video
+  async function ytWatch(d, id) {
+    if (!SB || !meta.session) return ytSay('Sign in (Profile) to let AI read the video, or paste the description below.');
+    ytSay('Watching the video. This can take a minute or two…');
+    try {
+      const r = await sb('/functions/v1/video-recipe', { method: 'POST', body: { id }, token: await freshToken() });
+      if (state.draft !== d || ytId(d.yt) !== id) return; // the user has moved on
+      if (!r.found) return ytSay('No recipe could be made out in this video.');
+      const done = fillDraft({
+        name: String(r.name || '').slice(0, 80),
+        ing: (r.ingredients || []).map((i) => String(i.item).replace(/:| [-–] /g, ' ') + ' - ' + i.amount).join('\n'),
+        steps: (r.steps || []).join('\n').slice(0, 4000),
+      });
+      if (r.serves && !String(d.serves).trim()) d.serves = String(r.serves);
+      if (r.time && !d.time.trim()) d.time = String(r.time).slice(0, 30);
+      if (done.length && !d.notes.trim()) d.notes = 'Filled in by AI from the video. Check amounts and timings.';
+      ytSay(done.length ? 'Filled in by AI. Check every line against the video before saving.' : 'Those boxes already have text.');
+    } catch (e) {
+      if (state.draft === d) ytSay(e.message || 'The video could not be read.');
+    }
+  }
+
+  async function ytImport() {
+    const d = state.draft, id = ytId(d.yt);
+    if (!id) return ytSay('Paste a YouTube video link first.');
+    d.link = 'https://www.youtube.com/watch?v=' + id;
+    if (ytKey()) {
+      ytSay('Reading the description…');
+      try {
+        const res = await fetch('https://www.googleapis.com/youtube/v3/videos?part=snippet&id=' + id + '&key=' + encodeURIComponent(ytKey()));
+        const item = res.ok && (await res.json()).items[0];
+        if (state.draft !== d) return;
+        if (item) {
+          const found = parseDescription(item.snippet.description);
+          d.desc = item.snippet.description;
+          if (found.ing && found.steps) {
+            found.name = item.snippet.title.slice(0, 80);
+            fillDraft(found);
+            return ytSay('Filled in. Check every line against the video before saving.');
+          }
+        }
+      } catch (e) { /* fall through to watching the video */ }
+    }
+    if (state.draft === d) await ytWatch(d, id);
+  }
+
+  function ytFromText() {
+    const done = fillDraft(parseDescription(state.draft.desc));
+    ytSay(done.length ? 'Filled in ' + done.join(' and ') + '. Check before saving.'
+      : 'Nothing was filled. The text needs “Ingredients” or “Method” headings, and those boxes must be empty.');
+  }
+
+  function ytSearch() {
+    const q = String(state.draft.ytq || '').trim();
+    if (!q) return ytSay('Type a dish name to search.');
+    window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(q + ' recipe'), '_blank', 'noopener');
+  }
+
+  function ytBox(d) {
+    const v = (k) => esc(d[k] || '');
+    return `<section class="ytBox">
+      <h2 class="sec first">Add from YouTube</h2>
+      <label class="label" for="f-ytq">1. Find a video</label>
+      <input id="f-ytq" data-k="ytq" maxlength="80" placeholder="Mushroom biryani" value="${v('ytq')}">
+      <button type="button" class="btn ghost mini" data-act="ytSearch">Search YouTube</button>
+      <label class="label" for="f-yt">2. Copy its link and paste it here</label>
+      <input id="f-yt" data-k="yt" maxlength="200" inputmode="url" autocapitalize="none" autocomplete="off" placeholder="https://youtu.be/…" value="${v('yt')}">
+      <button type="button" class="btn ghost mini" data-act="ytImport">Use this link</button>
+      <label class="label" for="f-desc">3. Video description (if not filled automatically)</label>
+      <textarea id="f-desc" data-k="desc" maxlength="6000" placeholder="Paste the description here">${v('desc')}</textarea>
+      <button type="button" class="btn ghost mini" data-act="ytText">Fill recipe from this text</button>
+      <p class="mu small" role="status">${v('ytMsg')}</p>
+    </section>`;
   }
 
   /* ---------- meal plan ---------- */
@@ -3513,6 +3630,10 @@ window.addEventListener('error', (e) => {
       case 'pp': setPortion(state.portion + 1); break;
       case 'pset': setPortion(+v); break;
       case 'save': save(); break;
+      case 'ytSearch': ytSearch(); break;
+      case 'ytImport': ytImport(); break;
+      case 'ytText': ytFromText(); break;
+      case 'ytPlay': el.outerHTML = `<div class="ytFrame"><iframe src="https://www.youtube-nocookie.com/embed/${esc(v)}?autoplay=1" title="Recipe video" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`; break;
       case 'cat': {
         const top = (view.querySelector('.cats') || {}).scrollTop || 0;
         state.cat = v; render();

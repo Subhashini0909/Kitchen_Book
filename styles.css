@@ -466,3 +466,9 @@ input[type="date"] { min-height: 48px; text-align: left; }
 @media (min-width: 900px) { .fabDock { grid-column: 2; grid-row: 3; align-self: end; } .fab { right: 32px; bottom: 32px; } }
 @media screen and (min-width: 1280px) { .fab { right: 372px; } }
 @media print { .fabDock { display: none; } }
+
+/* ---------- recipes from YouTube ---------- */
+.ytBox { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 8px; }
+.ytBox .btn.mini { margin-top: 12px; }
+.ytFrame { aspect-ratio: 16 / 9; margin: 16px 0; }
+.ytFrame iframe { width: 100%; height: 100%; border: 0; }
