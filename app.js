@@ -2278,14 +2278,45 @@ window.addEventListener('error', (e) => {
     return { lv, text: names.length ? 'Estimated from the ingredients. Stronger points: ' + names.join(', ') + '.' : 'Estimated from the ingredients. A light dish, not high in any of these six.' };
   }
 
+  // More nutrients, estimated the same way: [name, high-source pattern, medium-source pattern]
+  const NUTR_MORE = [
+    ['Vitamin A', /carrot|pumpkin|sweet potato|keerai|spinach|greens|drumstick leaves|mango|papaya/, /tomato|egg(?!plant)|milk|curd|paneer|ghee|butter|capsicum|broccoli/],
+    ['Vitamin C', /amla|guava|orange|lemon|capsicum|broccoli|drumstick leaves|pineapple|strawberr|papaya/, /tomato|cabbage|cauliflower|mango|sprout|radish|keerai|spinach|potato|melon/],
+    ['Vitamin B12', /fish|prawn|tuna|mutton|egg(?!plant)/, /chicken|milk|curd|paneer|cheese/],
+    ['Potassium', /banana|potato|yam|colocasia|spinach|keerai|coconut water|dates?\b/, /tomato|pumpkin|\bdal\b|beans|chana|rajma|milk|curd|mango|melon/],
+    ['Magnesium', /almond|cashew|peanut|sesame|chia|ragi|millet|bajra/, /\bdal\b|chana|rajma|oats|wheat|keerai|spinach|banana|cocoa/],
+    ['Carbohydrate (energy)', /rice(?! flour)|rice flour|wheat|batter|bread|pasta|noodle|sugar|jaggery|millet|ragi|jowar|bajra|rava|poha|vermicelli|sevai/, /potato|banana|yam|\bdal\b|chana|rajma|corn|oats|dates?\b/],
+  ];
+  const NUTR_USE = {
+    'Folate (folic acid)': 'helps the body make new cells and blood', Protein: 'helps build and repair muscles',
+    Iron: 'helps blood carry oxygen', 'Healthy fats': 'support the heart and help absorb some vitamins',
+    Fibre: 'helps digestion and keeps you full', Calcium: 'supports bones and teeth',
+    'Vitamin A': 'supports eyesight and skin', 'Vitamin C': 'supports immunity and iron absorption (some is lost in cooking)',
+    'Vitamin B12': 'supports nerves and blood', Potassium: 'supports muscles and normal blood pressure',
+    Magnesium: 'supports muscles and nerves', 'Carbohydrate (energy)': 'gives energy',
+  };
+  function moreNutr(r) {
+    const items = (r.ing || []).map(([n, a]) => [String(n).toLowerCase(), String(a)]).filter(([n]) => !/powder$|masala$|curry lea|asafoetida|paste$/.test(n));
+    return NUTR_MORE.map(([k, hi, mid]) => {
+      let v = 1;
+      items.forEach(([n, a]) => {
+        const small = /tsp|tbsp|pinch/.test(a);
+        if (hi.test(n)) v = Math.max(v, small ? 2 : 3); else if (mid.test(n) && !small) v = Math.max(v, 2);
+      });
+      return [k, v];
+    });
+  }
+
   function nutrBox(r) {
     const n = TN_NUTR.get(r.id) || ((r.ing || []).length ? estimateNutr(r) : null);
     if (!n) return '';
-    const cells = NUTR_KEYS.map((k, i) => {
-      const v = n.lv[i];
+    const all = NUTR_KEYS.map((k, i) => [k, n.lv[i]]).concat(moreNutr(r));
+    const good = all.filter(([k, v]) => v > 1).sort((a, b) => b[1] - a[1]);
+    const gains = good.length ? '<h2 class="sec">Health benefits</h2><ul class="nuGood">' + good.map(([k]) => `<li><b>${esc(k)}</b> ${esc(NUTR_USE[k])}.</li>`).join('') + '</ul>' : '';
+    const cells = all.map(([k, v]) => {
       return `<div class="nu"><span class="nuL">${esc(k)}</span><span class="nuV nuv${v}">${NUTR_LEVEL[v]}</span><span class="pips" aria-hidden="true"><i class="${v > 0 ? 'on' : ''}"></i><i class="${v > 1 ? 'on' : ''}"></i><i class="${v > 2 ? 'on' : ''}"></i></span></div>`;
     }).join('');
-    return `<h2 class="sec">Nutrition highlights</h2><div class="nutr" role="group" aria-label="Nutrition highlights for one serving">${cells}</div><p class="nuB">${esc(n.text)}</p><p class="nuD mu">Levels are rough estimates for one typical serving, based on the main ingredients. They are a guide, not lab values, and not medical advice.</p>`;
+    return `<h2 class="sec">Nutrition highlights</h2><div class="nutr" role="group" aria-label="Nutrition highlights for one serving">${cells}</div><p class="nuB">${esc(n.text)}</p>${gains}<p class="nuD mu">Levels are rough estimates for one typical serving, based on the main ingredients. They are a guide, not lab values, and not medical advice.</p>`;
   }
 
   function detailView(r) {

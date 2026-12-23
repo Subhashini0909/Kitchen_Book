@@ -444,3 +444,5 @@ input[type="date"] { min-height: 48px; text-align: left; }
 .catDrop .opts { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; display: flex; flex-direction: column; flex-wrap: nowrap; gap: 0; max-height: min(60vh, 460px); overflow-y: auto; margin: 0; background: var(--panel); border: 1px solid var(--line); }
 .catDrop .opt { flex: none; width: 100%; text-align: left; border: 0; }
 .catDrop .opt.on::after { content: "✓"; float: right; }
+
+.nuGood { margin: 0; padding-left: 20px; line-height: 1.7; }
