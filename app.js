@@ -2178,9 +2178,88 @@ window.addEventListener('error', (e) => {
   }
   const matchCat = (r, c) => c === 'all' || (c === 'fav' ? r.fav === true : c === 'none' ? !r.cats.length : r.cats.includes(c));
   const ctags = (r) => (r.cats.length ? `<div class="ctags">${r.cats.map((c) => `<span class="ctag">${esc(catLabel(c))}</span>`).join('')}</div>` : '');
+  // Tamil and Tamil-script words, each mapped to the words used in recipe names and ingredients
+  const TA_WORDS = [
+    'keerai கீரை:keerai,spinach,palak,greens,amaranth,drumstick leaves',
+    'murungai moringa முருங்கை:murungai,moringa,drumstick',
+    'paruppu பருப்பு:paruppu,dal',
+    'thakkali தக்காளி:thakkali,tomato',
+    'vengayam வெங்காயம்:vengayam,onion',
+    'urulaikizhangu urulai உருளைக்கிழங்கு உருளை:urulai,potato,aloo',
+    'kathirikkai கத்தரிக்காய்:kathirikkai,brinjal',
+    'vendakkai வெண்டைக்காய்:vendakkai,okra,ladies finger',
+    'muttaikose kosu முட்டைகோஸ்:muttaikose,cabbage',
+    'muttai முட்டை:muttai,egg',
+    'kozhi கோழி சிக்கன்:kozhi,chicken',
+    'meen மீன்:meen,fish',
+    'eral இறால்:eral,prawn',
+    'arisi sadam saadham அரிசி சாதம்:arisi,sadam,rice',
+    'thengai தேங்காய்:thengai,coconut',
+    'thayir தயிர்:thayir,curd',
+    'paal பால்:paal,milk',
+    'vazhakkai வாழைக்காய்:vazhakkai,raw banana',
+    'vazhaipazham வாழைப்பழம்:banana',
+    'vazhaipoo வாழைப்பூ:vazhaipoo,banana flower',
+    'poosanikai பூசணிக்காய்:pumpkin,ash gourd',
+    'suraikkai சுரைக்காய்:suraikkai,bottle gourd,lauki',
+    'peerkangai பீர்க்கங்காய்:peerkangai,ridge gourd',
+    'pudalangai புடலங்காய்:pudalangai,snake gourd',
+    'kovakkai கோவைக்காய்:kovakkai,ivy gourd',
+    'pavakkai பாகற்காய்:pavakkai,bitter gourd',
+    'mullangi முள்ளங்கி:mullangi,radish',
+    'kothavarangai கொத்தவரங்காய்:cluster beans',
+    'senaikizhangu சேனைக்கிழங்கு:yam',
+    'poondu பூண்டு:poondu,garlic',
+    'inji இஞ்சி:inji,ginger',
+    'milagu மிளகு:milagu,pepper',
+    'elumichai எலுமிச்சை:elumichai,lemon',
+    'manga maangai மாங்காய் மாம்பழம்:manga,mango',
+    'nellikai நெல்லிக்காய்:nellikai,amla,gooseberry',
+    'verkadalai nilakkadalai வேர்க்கடலை நிலக்கடலை:peanut',
+    'kondakadalai கொண்டைக்கடலை:chickpea,chana',
+    'payiru பயறு:payir,sprouts,green gram',
+    'ulundu உளுந்து:ulundu,urad',
+    'kezhvaragu கேழ்வரகு ராகி:ragi',
+    'kambu கம்பு:kambu,bajra,pearl millet',
+    'cholam சோளம்:cholam,jowar,corn',
+    'godhumai கோதுமை:godhumai,wheat',
+    'rasam ரசம்:rasam',
+    'sambar சாம்பார்:sambar',
+    'kuzhambu kulambu குழம்பு:kuzhambu,kulambu',
+    'kootu கூட்டு:kootu',
+    'poriyal பொரியல்:poriyal,thuvaran',
+    'thogayal thuvaiyal துவையல்:thogayal,thuvaiyal',
+    'chutney சட்னி:chutney',
+    'dosai dosa தோசை:dosa,dosai',
+    'idli இட்லி:idli',
+    'pongal பொங்கல்:pongal',
+    'payasam பாயசம்:payasam,kheer',
+    'sundal சுண்டல்:sundal',
+  ].map((line) => { const [ta, en] = line.split(':'); return { ta: ta.normalize('NFC').split(' '), re: new RegExp('\\b(' + en.split(',').join('|') + ')(s|es)?\\b') }; });
+  // returns a test for one search: the text as typed, or every word matched directly or through its Tamil meaning
+  function searcher(query) {
+    const q = norm(query.normalize('NFC'));
+    if (!q) return () => true;
+    const words = q.split(' ').map((w) => {
+      const tamil = /[\u0B80-\u0BFF]/.test(w);
+      let hits = TA_WORDS.filter((g) => g.ta.includes(w));
+      if (!hits.length && w.length >= (tamil ? 2 : 4)) hits = TA_WORDS.filter((g) => g.ta.some((t) => t.startsWith(w) || (tamil && w.startsWith(t))));
+      return { w, hits };
+    });
+    return (r) => {
+      const texts = [r.name].concat(r.ing.map((i) => i[0])).map(norm);
+      // 2: the dish name matches, 1: only its ingredients do, 0: no match
+      const all = (list) => words.every(({ w, hits }) => list.some((t) => t.includes(w) || hits.some((g) => g.re.test(t))));
+      if (all(texts.slice(0, 1))) return 2;
+      return texts.some((t) => t.includes(q)) || all(texts) ? 1 : 0;
+    };
+  }
+
   function listHtml() {
     const q = norm(state.q);
-    const f = state.data.recipes.filter((r) => matchCat(r, state.cat) && (!q || norm(r.name).includes(q) || r.ing.some((i) => norm(i[0]).includes(q))));
+    const found = searcher(state.q);
+    const f = state.data.recipes.filter((r) => matchCat(r, state.cat) && found(r));
+    if (q) f.sort((a, b) => found(b) - found(a));
     if (!f.length && state.cat === 'fav' && !q) return '<p class="empty">No favourites yet. Open a recipe and tap the star to add it here.</p>';
     if (!f.length) return q || state.cat === 'all' ? '<p class="empty">Nothing found.</p>' : '<p class="empty">No recipes in this collection yet. Add one from New recipe and tick this collection.</p>';
     return f.map((r) => `<div class="dish tap" role="button" tabindex="0" data-act="open" data-v="${esc(r.id)}">
@@ -2205,7 +2284,7 @@ window.addEventListener('error', (e) => {
     <h1>The Collection</h1>
     <h2 class="sec first catHead">Collections</h2>
     <div class="cats">${tiles}</div>
-    <input class="search" id="q" placeholder="Search dish or ingredient" maxlength="40" value="${esc(state.q)}" autocomplete="off" aria-label="Search recipes">
+    <input class="search" id="q" placeholder="Search: keerai, paruppu, கீரை…" maxlength="40" value="${esc(state.q)}" autocomplete="off" aria-label="Search recipes">
     ${title}
     <div id="list">${listHtml()}</div>`;
   }
@@ -2316,7 +2395,7 @@ window.addEventListener('error', (e) => {
     const cells = all.map(([k, v]) => {
       return `<div class="nu"><span class="nuL">${esc(k)}</span><span class="nuV nuv${v}">${NUTR_LEVEL[v]}</span><span class="pips" aria-hidden="true"><i class="${v > 0 ? 'on' : ''}"></i><i class="${v > 1 ? 'on' : ''}"></i><i class="${v > 2 ? 'on' : ''}"></i></span></div>`;
     }).join('');
-    return `<h2 class="sec">Nutrition highlights</h2><div class="nutr" role="group" aria-label="Nutrition highlights for one serving">${cells}</div><p class="nuB">${esc(n.text)}</p>${gains}<p class="nuD mu">Levels are rough estimates for one typical serving, based on the main ingredients. They are a guide, not lab values, and not medical advice.</p>`;
+    return `<details class="fold"><summary>Nutrition and health benefits</summary><div class="nutr" role="group" aria-label="Nutrition highlights for one serving">${cells}</div><p class="nuB">${esc(n.text)}</p>${gains}<p class="nuD mu">Levels are rough estimates for one typical serving, based on the main ingredients. They are a guide, not lab values, and not medical advice.</p></details>`;
   }
 
   function detailView(r) {
@@ -2329,11 +2408,14 @@ window.addEventListener('error', (e) => {
       ${ctags(r)}
       ${stepLines(r).length ? `<button class="btn solo" data-act="cook" data-v="${esc(r.id)}">Start cooking</button>` : ''}
       ${url ? `<a class="btn solo" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open saved reel</a>` : ''}
+      <div class="recipeCols"><section>
       <h2 class="sec">Ingredients</h2>
       ${portionBox(r)}
       <div class="menu mk" id="ingBox">${ingRows(r, f)}</div>
+      </section><section>
       ${stepLines(r).length ? `<h2 class="sec">Method</h2>${r.time ? `<p class="cookTime"><span class="mu">Cooking time</span> ${esc(r.time)}</p>` : ''}<ol class="steps" id="stepsBox">${stepItems(r, f)}</ol>` : ''}
       ${r.notes ? `<h2 class="sec">Notes</h2><div class="notes">${esc(r.notes)}</div>` : ''}
+      </section></div>
       ${nutrBox(r)}
       <div class="row even">
         <button class="btn ghost" data-act="edit" data-v="${esc(r.id)}">Edit</button>
