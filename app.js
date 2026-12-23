@@ -2249,8 +2249,37 @@ window.addEventListener('error', (e) => {
     view.querySelectorAll('[data-act="pset"]').forEach((b) => { const on = +b.dataset.v === state.portion; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   }
 
+  // Estimated levels for recipes without a hand-written entry, worked out from the ingredient names.
+  // Each rule: pattern, then points (0-3) for folate, protein, iron, healthy fats, fibre, calcium.
+  const NUTR_RULES = [
+    [/soya/, '233132'], [/chicken|mutton|prawn|fish|tuna|egg(?!plant)/, '232111'], [/paneer|cheese/, '131213'],
+    [/\b(dal|chickpeas?|chana|rajma|lobia|peas|sprouts?|besan|gram)\b|black-eyed/, '332131'],
+    [/keerai|spinach|greens|drumstick leaves|fenugreek leaves|amaranth|ponnanganni|manathakkali/, '313133'],
+    [/ragi/, '113133'], [/millet|bajra|jowar|quinoa/, '223131'], [/oats|wheat|dalia/, '222131'],
+    [/peanut|almond|walnut|cashew|sesame|tahini|makhana/, '221322'], [/milk|curd|buttermilk/, '121113'],
+    [/coconut/, '111221'], [/broccoli|beetroot|okra|cluster|cabbage|cauliflower|methi/, '312132'],
+    [/carrot|pumpkin|chayote|radish|turnip|knol|brinjal|gourd|capsicum|beans|banana flower|raw banana|mushroom|potato|yam|colocasia|vegetable|corn|zucchini|cucumber|kovakkai|tinda/, '211131'],
+    [/orange|guava|papaya|mango|pineapple|apple|banana|pomegranate|dates?\b|sapota|berr|melon/, '212131'],
+    [/rice|rava|batter|bread|pasta|noodle|poha|vermicelli|maida|sevai/, '121111'], [/jaggery/, '112111'],
+  ];
+  const NUTR_SKIP = /oil|salt|water|powder$|masala$|mustard|cumin|chilli|curry lea|coriander|asafoetida|turmeric|tamarind|urad|paste$|ginger|garlic|lemon|pepper(?!s)|fennel/;
+  function estimateNutr(r) {
+    const lv = [1, 1, 1, 1, 1, 1];
+    (r.ing || []).forEach(([name, amt]) => {
+      const x = String(name).toLowerCase();
+      if (NUTR_SKIP.test(x) && !/coconut$|corn|capsicum/.test(x)) return;
+      const rule = NUTR_RULES.find(([re]) => re.test(x));
+      if (!rule) return;
+      const small = /tsp|tbsp|pinch/.test(String(amt));
+      rule[1].split('').forEach((p, i) => { lv[i] = Math.max(lv[i], small ? Math.min(2, +p) : +p); });
+    });
+    const best = NUTR_KEYS.filter((k, i) => lv[i] === 3).concat(NUTR_KEYS.filter((k, i) => lv[i] === 2)).slice(0, 3);
+    const names = best.map((k) => k.replace(/ \(.*\)/, '').toLowerCase());
+    return { lv, text: names.length ? 'Estimated from the ingredients. Stronger points: ' + names.join(', ') + '.' : 'Estimated from the ingredients. A light dish, not high in any of these six.' };
+  }
+
   function nutrBox(r) {
-    const n = TN_NUTR.get(r.id);
+    const n = TN_NUTR.get(r.id) || ((r.ing || []).length ? estimateNutr(r) : null);
     if (!n) return '';
     const cells = NUTR_KEYS.map((k, i) => {
       const v = n.lv[i];
