@@ -2433,24 +2433,41 @@ window.addEventListener('error', (e) => {
     return `
       <button class="back" data-act="tab" data-v="book">Back</button>
       <h1>${state.editId ? 'Edit recipe' : 'New recipe'}</h1>
-      <p class="lede">Saw a reel? Save its link to find it again.</p>
+      <p class="lede">Type your own recipe. Only the dish name, ingredients and method are needed.</p>
       ${state.editId ? '' : ytBox(d)}
+      <div class="rform">
+      <section class="card">
+      <h2>The dish</h2>
       ${fld('Dish name', 'name', 'Paneer butter masala', false)}
-      <label class="label" for="f-serves">This recipe is written for (number of people)</label>
+      <div class="pair"><div>
+      <label class="label" for="f-serves">Serves</label>
       <input id="f-serves" class="narrow" data-k="serves" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="2" value="${esc(d.serves)}">
+      </div><div>
+      ${fld('Cooking time (optional)', 'time', '30 minutes', false)}
+      </div></div>
       <div class="formCats">
       <span class="label" id="catLbl">Collections (pick one or more)</span>
       <details class="catDrop"><summary aria-describedby="catLbl"><span id="catSum">${esc(CATS.filter((c) => d.cats.includes(c.id)).map((c) => c.label).join(', ') || 'Choose collections')}</span></summary>
       <div class="opts" role="group" aria-labelledby="catLbl">${CATS.map((c) => `<button type="button" class="opt${d.cats.includes(c.id) ? ' on' : ''}" data-act="toggleCat" data-v="${c.id}" aria-pressed="${d.cats.includes(c.id)}">${esc(c.label)}</button>`).join('')}</div>
       </details>
       </div>
+      </section>
+      <section class="card">
+      <h2>Ingredients</h2>
       ${fld('Ingredients (name - amount, one per line)', 'ing', 'onion - 2 medium\nsalt - 1 tsp\nwater - 2 cups', true)}
-      ${fld('Cooking time (optional)', 'time', '30 minutes', false)}
+      </section>
+      <section class="card">
+      <h2>Method</h2>
       ${fld('Method (one step per line)', 'steps', 'Heat {2 tbsp} oil, fry onion 3 minutes\nAdd {2 cups} water and boil 10 minutes…', true)}
+      </section>
+      <section class="card">
+      <h2>Extras</h2>
       ${fld('Reel / social link', 'link', 'https://instagram.com/reel/…', false, 'inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false"')}
       ${fld('Notes', 'notes', 'Tips, spice level…', true)}
+      </section>
+      </div>
       <div id="err" class="err" role="alert"></div>
-      <div class="row even"><button class="btn" data-act="save">Save recipe</button></div>`;
+      <div class="row even saveBar"><button class="btn" data-act="save">Save recipe</button></div>`;
   }
 
   /* ---------- recipes from YouTube ---------- */
@@ -2547,26 +2564,23 @@ window.addEventListener('error', (e) => {
   }
 
   function ytSearch() {
-    const q = String(state.draft.ytq || '').trim();
+    const q = String(state.draft.yt || '').trim();
     if (!q) return ytSay('Type a dish name to search.');
     window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(q + ' recipe'), '_blank', 'noopener');
   }
 
   function ytBox(d) {
     const v = (k) => esc(d[k] || '');
-    return `<section class="ytBox">
-      <h2 class="sec first">Add from YouTube</h2>
-      <label class="label" for="f-ytq">1. Find a video</label>
-      <input id="f-ytq" data-k="ytq" maxlength="80" placeholder="Mushroom biryani" value="${v('ytq')}">
-      <button type="button" class="btn ghost mini" data-act="ytSearch">Search YouTube</button>
-      <label class="label" for="f-yt">2. Copy its link and paste it here</label>
-      <input id="f-yt" data-k="yt" maxlength="200" inputmode="url" autocapitalize="none" autocomplete="off" placeholder="https://youtu.be/…" value="${v('yt')}">
-      <button type="button" class="btn ghost mini" data-act="ytImport">Use this link</button>
-      <label class="label" for="f-desc">3. Video description (if not filled automatically)</label>
-      <textarea id="f-desc" data-k="desc" maxlength="6000" placeholder="Paste the description here">${v('desc')}</textarea>
-      <button type="button" class="btn ghost mini" data-act="ytText">Fill recipe from this text</button>
+    return `<details class="ytBox"${d.yt || d.desc || d.ytMsg ? ' open' : ''}>
+      <summary>Fill from a YouTube video (optional)</summary>
+      <label class="label" for="f-yt">Paste a video link, or type a dish name to search</label>
+      <input id="f-yt" data-k="yt" maxlength="200" autocapitalize="none" autocomplete="off" placeholder="https://youtu.be/… or mushroom biryani" value="${v('yt')}">
+      <button type="button" class="btn ghost mini" data-act="ytGo">Go</button>
       <p class="mu small" role="status">${v('ytMsg')}</p>
-    </section>`;
+      <details${d.desc ? ' open' : ''}><summary>Paste the video description instead</summary>
+      <textarea id="f-desc" data-k="desc" aria-label="Video description" maxlength="6000" placeholder="Paste the description here">${v('desc')}</textarea>
+      <button type="button" class="btn ghost mini" data-act="ytText">Fill recipe from this text</button></details>
+    </details>`;
   }
 
   /* ---------- meal plan ---------- */
@@ -3631,6 +3645,7 @@ window.addEventListener('error', (e) => {
       case 'pset': setPortion(+v); break;
       case 'save': save(); break;
       case 'ytSearch': ytSearch(); break;
+      case 'ytGo': if (ytId(state.draft.yt)) ytImport(); else if (/^https?:/i.test(state.draft.yt || '')) ytSay('That is not a YouTube video link.'); else ytSearch(); break;
       case 'ytImport': ytImport(); break;
       case 'ytText': ytFromText(); break;
       case 'ytPlay': el.outerHTML = `<div class="ytFrame"><iframe src="https://www.youtube-nocookie.com/embed/${esc(v)}?autoplay=1" title="Recipe video" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`; break;
