@@ -2512,11 +2512,12 @@ window.addEventListener('error', (e) => {
 
   // used when the description lacks the recipe: the server asks AI to watch the video
   async function ytWatch(d, id) {
+    const asked = d.yt;
     if (!SB || !meta.session) return ytSay('Sign in (Profile) to let AI read the video, or paste the description below.');
-    ytSay('Watching the video. This can take a minute or two…');
+    ytSay('Reading the recipe. This can take a minute or two…');
     try {
-      const r = await sb('/functions/v1/video-recipe', { method: 'POST', body: { id }, token: await freshToken() });
-      if (state.draft !== d || ytId(d.yt) !== id) return; // the user has moved on
+      const r = await sb('/functions/v1/video-recipe', { method: 'POST', body: id ? { id } : { url: asked.trim() }, token: await freshToken() });
+      if (state.draft !== d || d.yt !== asked) return; // the user has moved on
       if (!r.found) return ytSay('No recipe could be made out in this video.');
       const done = fillDraft({
         name: String(r.name || '').slice(0, 80),
@@ -2570,9 +2571,9 @@ window.addEventListener('error', (e) => {
 
   function ytBox(d) {
     const v = (k) => esc(d[k] || '');
-    return `<details class="ytBox"${d.yt || d.desc || d.ytMsg ? ' open' : ''}>
-      <summary>Fill from a YouTube video (optional)</summary>
-      <label class="label" for="f-yt">Paste a video link, or type a dish name to search</label>
+    return `<details class="ytBox" open>
+      <summary>Fill from a link (optional)</summary>
+      <label class="label" for="f-yt">Paste a YouTube or recipe link, or type a dish name to search</label>
       <input id="f-yt" data-k="yt" maxlength="200" autocapitalize="none" autocomplete="off" value="${v('yt')}">
       <button type="button" class="btn ghost mini" data-act="ytGo">Go</button>
       <p class="mu small" role="status">${v('ytMsg')}</p>
@@ -3644,7 +3645,7 @@ window.addEventListener('error', (e) => {
       case 'pset': setPortion(+v); break;
       case 'save': save(); break;
       case 'ytSearch': ytSearch(); break;
-      case 'ytGo': if (ytId(state.draft.yt)) ytImport(); else if (/^https?:/i.test(state.draft.yt || '')) ytSay('That is not a YouTube video link.'); else ytSearch(); break;
+      case 'ytGo': if (ytId(state.draft.yt)) ytImport(); else if (/^https?:\/\//i.test((state.draft.yt || '').trim())) { state.draft.link = state.draft.yt.trim(); ytWatch(state.draft, ''); } else ytSearch(); break;
       case 'ytImport': ytImport(); break;
       case 'ytText': ytFromText(); break;
       case 'ytPlay': el.outerHTML = `<div class="ytFrame"><iframe src="https://www.youtube-nocookie.com/embed/${esc(v)}?autoplay=1" title="Recipe video" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`; break;
@@ -3698,6 +3699,14 @@ window.addEventListener('error', (e) => {
     if (e.key === 'Enter' && e.target.id === 'pantryInp') { e.preventDefault(); addPantry(); }
     else if (e.key === 'Enter' && e.target.id === 'pQty') { e.preventDefault(); const b = $('[data-act="pSave"]'); if (b) b.click(); }
     else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"][data-act]')) { e.preventDefault(); e.target.click(); }
+  });
+  // pasting a link starts the fill straight away
+  document.addEventListener('paste', (e) => {
+    if (e.target.id !== 'f-yt') return;
+    setTimeout(() => {
+      const b = $('[data-act="ytGo"]');
+      if (b && /^https?:\/\//i.test((state.draft.yt || '').trim())) b.click();
+    }, 0);
   });
   document.addEventListener('input', (e) => {
     const t = e.target;
