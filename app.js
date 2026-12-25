@@ -2428,12 +2428,11 @@ window.addEventListener('error', (e) => {
     const fld = (label, k, ph, multi, attrs = '') =>
       `<label class="label" for="f-${k}">${esc(label)}</label>` +
       (multi
-        ? `<textarea id="f-${k}" data-k="${k}" maxlength="4000" placeholder="${esc(ph)}">${esc(d[k])}</textarea>`
-        : `<input id="f-${k}" data-k="${k}" maxlength="200" placeholder="${esc(ph)}" value="${esc(d[k])}" ${attrs}>`);
+        ? `<textarea id="f-${k}" data-k="${k}" maxlength="4000">${esc(d[k])}</textarea>`
+        : `<input id="f-${k}" data-k="${k}" maxlength="200" value="${esc(d[k])}" ${attrs}>`);
     return `
       <button class="back" data-act="tab" data-v="book">Back</button>
       <h1>${state.editId ? 'Edit recipe' : 'New recipe'}</h1>
-      <p class="lede">Type your own recipe. Only the dish name, ingredients and method are needed.</p>
       ${state.editId ? '' : ytBox(d)}
       <div class="rform">
       <section class="card">
@@ -2441,7 +2440,7 @@ window.addEventListener('error', (e) => {
       ${fld('Dish name', 'name', 'Paneer butter masala', false)}
       <div class="pair"><div>
       <label class="label" for="f-serves">Serves</label>
-      <input id="f-serves" class="narrow" data-k="serves" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="2" value="${esc(d.serves)}">
+      <input id="f-serves" class="narrow" data-k="serves" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${esc(d.serves)}">
       </div><div>
       ${fld('Cooking time (optional)', 'time', '30 minutes', false)}
       </div></div>
@@ -2574,11 +2573,11 @@ window.addEventListener('error', (e) => {
     return `<details class="ytBox"${d.yt || d.desc || d.ytMsg ? ' open' : ''}>
       <summary>Fill from a YouTube video (optional)</summary>
       <label class="label" for="f-yt">Paste a video link, or type a dish name to search</label>
-      <input id="f-yt" data-k="yt" maxlength="200" autocapitalize="none" autocomplete="off" placeholder="https://youtu.be/… or mushroom biryani" value="${v('yt')}">
+      <input id="f-yt" data-k="yt" maxlength="200" autocapitalize="none" autocomplete="off" value="${v('yt')}">
       <button type="button" class="btn ghost mini" data-act="ytGo">Go</button>
       <p class="mu small" role="status">${v('ytMsg')}</p>
       <details${d.desc ? ' open' : ''}><summary>Paste the video description instead</summary>
-      <textarea id="f-desc" data-k="desc" aria-label="Video description" maxlength="6000" placeholder="Paste the description here">${v('desc')}</textarea>
+      <textarea id="f-desc" data-k="desc" aria-label="Video description" maxlength="6000">${v('desc')}</textarea>
       <button type="button" class="btn ghost mini" data-act="ytText">Fill recipe from this text</button></details>
     </details>`;
   }
